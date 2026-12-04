@@ -1,41 +1,44 @@
 :root {
-  color-scheme: light;
-  --ink: #191617;
-  --paper: #fffbed;
-  --chrome: #f3ecdc;
+  color-scheme: dark;
+  --ink: #f7f0e5;
+  --accent-ink: #191617;
+  --edge: #746881;
+  --shadow: #100b17;
+  --paper: #211a2b;
+  --chrome: #17121e;
   --lime: #d9f44c;
   --lilac: #d2b8ff;
   --pink: #ff82b8;
-  --rule: 2px solid var(--ink);
+  --rule: 2px solid var(--edge);
 }
 
 body { background: var(--chrome); color: var(--ink); font-family: "Instrument Sans", "Segoe UI", sans-serif; }
 #toolbar {
-  background: var(--lime);
+  background: var(--chrome);
   color: var(--ink);
   border-bottom: var(--rule);
   padding: 12px 20px;
 }
 .app-title, .panel-header-left .panel-provider-name {
-  color: var(--ink);
+  color: inherit;
   font-family: "Archivo Black", "Arial Black", sans-serif;
   font-weight: 900;
   letter-spacing: -.045em;
 }
-.app-title { font-size: clamp(20px, 2.2vw, 30px); }
+.app-title { color: var(--lime); font-size: clamp(20px, 2.2vw, 30px); }
 #main-content { padding: 16px 20px; }
 #panel-grid { gap: 14px; }
 .panel-item {
   background: var(--paper);
   border: var(--rule);
   border-radius: 0;
-  box-shadow: 4px 4px 0 var(--ink);
+  box-shadow: 4px 4px 0 var(--shadow);
 }
 .panel-header { border-bottom: var(--rule); padding: 8px 12px; }
 .panel-header-left .panel-provider-name { font-size: 20px; }
-.panel-item:first-child .panel-header { background: var(--pink); }
-.panel-item:last-child .panel-header { background: var(--lilac); }
-.destination { padding: 8px 12px; border-bottom: 1px solid var(--ink); }
+.panel-item:first-child .panel-header { background: #381d34; color: var(--pink); }
+.panel-item:last-child .panel-header { background: #302147; color: var(--lilac); }
+.destination { padding: 8px 12px; border-bottom: 1px solid var(--edge); }
 .destination input, .destination select, #prompt {
   width: 100%;
   box-sizing: border-box;
@@ -65,11 +68,11 @@ body { background: var(--chrome); color: var(--ink); font-family: "Instrument Sa
   color: var(--ink);
   font-weight: 750;
 }
-#app button:enabled:hover { background: var(--lilac); }
+#app button:enabled:hover { background: var(--lilac); color: var(--accent-ink); }
 #app button:disabled { opacity: .5; cursor: default; }
-#app #send { background: var(--lime); color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+#app #send { background: var(--lime); color: var(--accent-ink); box-shadow: 3px 3px 0 var(--shadow); }
 #app #send:enabled:hover { background: var(--pink); }
-#app :focus-visible { outline: 3px solid #5420bf; outline-offset: 2px; }
+#app :focus-visible { outline: 3px solid var(--lilac); outline-offset: 2px; }
 @media (max-width: 640px) {
   #toolbar, #main-content, #input-bar { padding-inline: 10px; }
   #panel-grid { gap: 8px; }
