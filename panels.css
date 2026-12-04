@@ -60,7 +60,7 @@ body { background: var(--chrome); color: var(--ink); font-family: "Instrument Sa
   line-height: 1.65;
 }
 #input-bar { background: var(--chrome); border-top: var(--rule); padding: 12px 20px; }
-#prompt { display: block; resize: vertical; min-height: 40px; max-height: 30vh; }
+#prompt { display: block; resize: vertical; min-height: 112px; height: clamp(112px, 20vh, 180px); max-height: 48vh; }
 #app button {
   border: var(--rule);
   border-radius: 0;
@@ -80,3 +80,4 @@ body { background: var(--chrome); color: var(--ink); font-family: "Instrument Sa
   .input-container { flex-wrap: wrap; }
   .input-wrapper { flex-basis: 100%; }
 }
+
