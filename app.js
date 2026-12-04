@@ -8,10 +8,12 @@ function reset() {
 }
 for (const id of ["muse","dot"]) $(id).oninput=reset;
 import {operate} from "./operation.js";
-const {agentDotUrl} = await chrome.storage.local.get("agentDotUrl");
+const {agentDotUrl, rememberedMuse} = await chrome.storage.local.get(["agentDotUrl", "rememberedMuse"]);
 $("dot").value = agentDotUrl || "";
 function action(id,fn) {
-  $(id).onclick=async()=>{
+  $(id).onclick=()=>runAction(fn);
+}
+async function runAction(fn) {
     const buttons=[...document.querySelectorAll("button,input,textarea,select")];
     buttons.forEach(e=>e.disabled=true);
     $("workspace").textContent = "";
@@ -20,14 +22,17 @@ function action(id,fn) {
       buttons.forEach(e=>e.disabled=false);
       for(const key of ["tile","dry","send"]) $(key).disabled=!bound.length;
     }
-  };
 }
-action("list",async()=>{
+async function findMuse() {
   reset();
   $("muse").replaceChildren(new Option("Select an open tab",""));
-  for(const t of await chrome.tabs.query({url:"https://muse.ai/*"}))
-    $("muse").add(new Option(t.title+" Â· window "+t.windowId+" Â· tab "+t.id,t.id));
-});
+  const tabs = await chrome.tabs.query({url:"https://muse.ai/*"});
+  for (const tab of tabs) {
+    $("muse").add(new Option(tab.title+" · window "+tab.windowId+" · tab "+tab.id,tab.id));
+  }
+  return tabs;
+}
+action("list", detectAndBind);
 action("view",async()=>{
   if(!$("muse").value) throw Error("Select a Muse tab");
   const t=await chrome.tabs.update(Number($("muse").value),{active:true});
@@ -62,7 +67,7 @@ action("open-dot", async () => {
     await chrome.tabs.create({url});
   }
 });
-action("bind",async()=>{
+async function bind() {
   reset();
   const url=exactDotUrl();
   if (!$("muse").value) throw Error("Select the Muse conversation first");
@@ -71,8 +76,40 @@ action("bind",async()=>{
   if(matches.length!==1)throw Error("Exactly one matching Exrem tab required");
   const tabs=[["Muse",muse],["Exrem",matches[0]]];
   const routes=tabs.map(([name,t])=>({name,id:t.id,url:t.url,token:crypto.randomUUID()}));
-  if(await all(routes,"bind")){await chrome.storage.local.set({agentDotUrl:url});bound=routes;await refreshPanels();}
-});
+    if (await all(routes,"bind")) {
+    await chrome.storage.local.set({
+      agentDotUrl:url,
+      rememberedMuse:{id:muse.id, url:muse.url, title:muse.title}
+    });
+    bound=routes;
+    await refreshPanels();
+  }
+}
+action("bind", bind);
+
+async function detectAndBind() {
+  const tabs = await findMuse();
+  const saved = (await chrome.storage.local.get("rememberedMuse")).rememberedMuse ?? rememberedMuse;
+  const selected = tabs.find(tab => tab.id === saved?.id && tab.url === saved.url && tab.title === saved.title)
+    ?? (tabs.length === 1 ? tabs[0] : null);
+  if (!selected) {
+    show("Muse", tabs.length ? "Choose which open Muse conversation to bind." : "Open a Muse conversation, then refresh.");
+    return;
+  }
+  $("muse").value = String(selected.id);
+  if (!$("dot").value.trim()) {
+    show("Exrem", "Enter your exact Dot URL once to enable automatic binding.");
+    return;
+  }
+  const url = exactDotUrl();
+  const exactTabs = (await chrome.tabs.query({url:"https://chatgpt.com/*"}))
+    .filter(tab => tab.url === url && tab.title === "Exrem");
+  if (exactTabs.length !== 1) {
+    show("Exrem", exactTabs.length ? "Close duplicate tabs for the exact Exrem Dot." : "Open the exact Exrem Dot, then refresh.");
+    return;
+  }
+  await bind();
+}
 action("tile",async()=>{
   const pair=bound.slice(0,2);
   if(!await all(pair,"inspect"))return;
@@ -117,3 +154,5 @@ async function refreshPanels() {
   }
 }
 setInterval(refreshPanels, 1800);
+
+await runAction(detectAndBind);
