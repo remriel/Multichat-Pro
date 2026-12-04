@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Muse + Exrem</title>
+  <link rel="stylesheet" href="panelize.css">
+  <link rel="stylesheet" href="libs/material-symbols/material-symbols-outlined.css">
+  <link rel="stylesheet" href="panels.css">
+</head>
+<body>
+<div id="app">
+  <header id="toolbar">
+    <div class="toolbar-left"><span class="app-title">Muse + Exrem</span></div>
+    <div class="toolbar-right">
+      <button id="tile" class="toolbar-btn" disabled title="Open both original conversations side by side"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span><span class="btn-text">Open chats</span></button>
+    </div>
+  </header>
+  <main id="main-content">
+    <div id="panel-grid" class="layout-1x2">
+      <section class="panel-item">
+        <header class="panel-header">
+          <div class="panel-header-left"><span class="panel-provider-name">Muse</span></div>
+          <div class="panel-header-right">
+            <button id="list" title="Refresh open Muse tabs" aria-label="Refresh open Muse tabs"><span class="material-symbols-outlined" aria-hidden="true">refresh</span></button>
+            <button id="view" title="Show selected Muse tab" aria-label="Show selected Muse tab"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span></button>
+          </div>
+        </header>
+        <div class="destination"><select id="muse" aria-label="Muse conversation"><option value="">Select a Muse conversation</option></select><output id="muse-status" aria-live="polite"></output></div>
+        <div class="panel-iframe-container thread" id="muse-thread" tabindex="0" aria-label="Muse conversation"></div>
+      </section>
+      <section class="panel-item">
+        <header class="panel-header">
+          <div class="panel-header-left"><span class="panel-provider-name">Exrem</span></div>
+          <div class="panel-header-right">
+            <button id="open-dot" title="Open exact Dot" aria-label="Open exact Dot"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span></button>
+          </div>
+        </header>
+        <div class="destination"><input type="url" id="dot" aria-label="Exact Dot URL" placeholder="https://chatgpt.com/dots/…"><output id="exrem-status" aria-live="polite"></output></div>
+        <div class="panel-iframe-container thread" id="exrem-thread" tabindex="0" aria-label="Exrem conversation"></div>
+      </section>
+    </div>
+  </main>
+  <footer id="input-bar">
+    <output id="workspace" role="status"></output>
+    <div class="input-container">
+      <div class="input-wrapper"><textarea id="prompt" aria-label="Shared prompt" placeholder="Enter your question to send to Muse and Exrem…" rows="1"></textarea></div>
+      <div class="input-actions">
+        <button id="bind" class="fill-btn">Bind</button>
+        <button id="dry" class="fill-btn" disabled>Dry run</button>
+        <button id="send" class="send-btn" disabled><span class="material-symbols-outlined" aria-hidden="true">send</span><span class="btn-text">Send All</span></button>
+      </div>
+    </div>
+  </footer>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

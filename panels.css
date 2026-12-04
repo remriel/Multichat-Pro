@@ -1,0 +1,79 @@
+:root {
+  color-scheme: light;
+  --ink: #191617;
+  --paper: #fffbed;
+  --chrome: #f3ecdc;
+  --lime: #d9f44c;
+  --lilac: #d2b8ff;
+  --pink: #ff82b8;
+  --rule: 2px solid var(--ink);
+}
+
+body { background: var(--chrome); color: var(--ink); font-family: "Instrument Sans", "Segoe UI", sans-serif; }
+#toolbar {
+  background: var(--lime);
+  color: var(--ink);
+  border-bottom: var(--rule);
+  padding: 12px 20px;
+}
+.app-title, .panel-header-left .panel-provider-name {
+  color: var(--ink);
+  font-family: "Archivo Black", "Arial Black", sans-serif;
+  font-weight: 900;
+  letter-spacing: -.045em;
+}
+.app-title { font-size: clamp(20px, 2.2vw, 30px); }
+#main-content { padding: 16px 20px; }
+#panel-grid { gap: 14px; }
+.panel-item {
+  background: var(--paper);
+  border: var(--rule);
+  border-radius: 0;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.panel-header { border-bottom: var(--rule); padding: 8px 12px; }
+.panel-header-left .panel-provider-name { font-size: 20px; }
+.panel-item:first-child .panel-header { background: var(--pink); }
+.panel-item:last-child .panel-header { background: var(--lilac); }
+.destination { padding: 8px 12px; border-bottom: 1px solid var(--ink); }
+.destination input, .destination select, #prompt {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--rule);
+  border-radius: 0;
+}
+.destination output:not(:empty), #workspace:not(:empty) { display: block; padding: 5px 0; font-weight: 650; }
+.thread {
+  background: var(--paper);
+  color: var(--ink);
+  overflow: auto;
+  padding: clamp(12px, 2vw, 26px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+#input-bar { background: var(--chrome); border-top: var(--rule); padding: 12px 20px; }
+#prompt { display: block; resize: vertical; min-height: 40px; max-height: 30vh; }
+#app button {
+  border: var(--rule);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 750;
+}
+#app button:enabled:hover { background: var(--lilac); }
+#app button:disabled { opacity: .5; cursor: default; }
+#app #send { background: var(--lime); color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+#app #send:enabled:hover { background: var(--pink); }
+#app :focus-visible { outline: 3px solid #5420bf; outline-offset: 2px; }
+@media (max-width: 640px) {
+  #toolbar, #main-content, #input-bar { padding-inline: 10px; }
+  #panel-grid { gap: 8px; }
+  .panel-header { padding-inline: 6px; }
+  .input-container { flex-wrap: wrap; }
+  .input-wrapper { flex-basis: 100%; }
+}

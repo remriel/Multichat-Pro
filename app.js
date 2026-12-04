@@ -1,0 +1,119 @@
+const $ = id => document.getElementById(id);
+const show = (name, text) => { $(name === "Workspace" ? "workspace" : name.toLowerCase()+"-status").textContent = text; };
+let bound = [];
+function reset() {
+  bound = [];
+  for (const name of ["muse", "exrem"]) $(name+"-thread").textContent = "";
+  for (const id of ["dry","send","tile"]) $(id).disabled=true;
+}
+for (const id of ["muse","dot"]) $(id).oninput=reset;
+import {operate} from "./operation.js";
+const {agentDotUrl} = await chrome.storage.local.get("agentDotUrl");
+$("dot").value = agentDotUrl || "";
+function action(id,fn) {
+  $(id).onclick=async()=>{
+    const buttons=[...document.querySelectorAll("button,input,textarea,select")];
+    buttons.forEach(e=>e.disabled=true);
+    $("workspace").textContent = "";
+    try {await fn()} catch(e){show("Workspace",e.message)}
+    finally {
+      buttons.forEach(e=>e.disabled=false);
+      for(const key of ["tile","dry","send"]) $(key).disabled=!bound.length;
+    }
+  };
+}
+action("list",async()=>{
+  reset();
+  $("muse").replaceChildren(new Option("Select an open tab",""));
+  for(const t of await chrome.tabs.query({url:"https://muse.ai/*"}))
+    $("muse").add(new Option(t.title+" · window "+t.windowId+" · tab "+t.id,t.id));
+});
+action("view",async()=>{
+  if(!$("muse").value) throw Error("Select a Muse tab");
+  const t=await chrome.tabs.update(Number($("muse").value),{active:true});
+  await chrome.windows.update(t.windowId,{focused:true});
+});
+async function step(route,phase,prompt="") {
+  const target=route.documentId ? {tabId:route.id,documentIds:[route.documentId]} : {tabId:route.id};
+  const [frame]=await chrome.scripting.executeScript({target,func:operate,args:[route.name,route.url,phase,route.token,prompt]});
+  if(frame?.result?.error) throw Error(frame.result.error);
+  if(!frame?.result) throw Error(frame?.error?.message || "Destination check failed");
+  route.documentId=frame.documentId;
+  if (phase === "snapshot") return frame.result.text;
+  show(route.name,frame.result);
+}
+async function all(routes,phase,prompt) {
+  const result=await Promise.allSettled(routes.map(route=>step(route,phase,prompt)));
+  result.forEach((r,i)=>{if(r.status==="rejected")show(routes[i].name,r.reason.message)});
+  return result.every(r=>r.status==="fulfilled");
+}
+function exactDotUrl() {
+  const url = $("dot").value.trim();
+  if (!/^https:\/\/chatgpt\.com\/dots\/[A-Za-z0-9~_-]+$/.test(url)) throw Error("Enter the exact Dot URL");
+  return url;
+}
+action("open-dot", async () => {
+  const url = exactDotUrl();
+  const existing = (await chrome.tabs.query({url:"https://chatgpt.com/*"})).find(t=>t.url===url);
+  if (existing) {
+    await chrome.tabs.update(existing.id,{active:true});
+    await chrome.windows.update(existing.windowId,{focused:true});
+  } else {
+    await chrome.tabs.create({url});
+  }
+});
+action("bind",async()=>{
+  reset();
+  const url=exactDotUrl();
+  if (!$("muse").value) throw Error("Select the Muse conversation first");
+  const muse=await chrome.tabs.get(Number($("muse").value));
+  const matches=(await chrome.tabs.query({url:"https://chatgpt.com/*"})).filter(t=>t.url===url && t.title==="Exrem");
+  if(matches.length!==1)throw Error("Exactly one matching Exrem tab required");
+  const tabs=[["Muse",muse],["Exrem",matches[0]]];
+  const routes=tabs.map(([name,t])=>({name,id:t.id,url:t.url,token:crypto.randomUUID()}));
+  if(await all(routes,"bind")){await chrome.storage.local.set({agentDotUrl:url});bound=routes;await refreshPanels();}
+});
+action("tile",async()=>{
+  const pair=bound.slice(0,2);
+  if(!await all(pair,"inspect"))return;
+  const half=Math.floor(screen.availWidth/2);
+  for(const [i,r] of pair.entries()){
+    const t=await chrome.tabs.get(r.id);
+    const bounds={left:(screen.availLeft||0)+half*i,top:screen.availTop||0,width:i?screen.availWidth-half:half,height:screen.availHeight};
+    if (t.pinned) throw Error("Select an unpinned conversation tab for tiling");
+    const w=await chrome.windows.get(t.windowId,{populate:true});
+    if(w.tabs.length===1){await chrome.windows.update(w.id,{state:"normal"});await chrome.windows.update(w.id,bounds);}
+    else await chrome.windows.create({tabId:t.id,...bounds});
+  }
+});
+action("dry",()=>all(bound,"inspect",$("prompt").value));
+action("send",async()=>{
+  const prompt=$("prompt").value;
+  if(!prompt.trim())throw Error("Enter a prompt");
+  if(!await all(bound,"inspect",prompt) || !await all(bound,"prepare",prompt))return;
+  await new Promise(resolve=>setTimeout(resolve,250));
+  if(await all(bound,"verify",prompt)) {
+    await all(bound,"send",prompt);
+  } else {
+    show("Workspace","Send stopped. Review any drafts in the two tabs before retrying.");
+  }
+});
+
+
+async function refreshPanels() {
+  for (const route of bound) {
+    const panel = $(route.name.toLowerCase()+"-thread");
+    try {
+      const text = await step(route, "snapshot");
+      if (!bound.includes(route)) continue;
+      const next = text || "Waiting for conversation messages.";
+      if (panel.textContent === next) continue;
+      const atBottom = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 32;
+      panel.textContent = next;
+      if (atBottom) panel.scrollTop = panel.scrollHeight;
+    } catch (error) {
+      if (bound.includes(route)) panel.textContent = error.message;
+    }
+  }
+}
+setInterval(refreshPanels, 1800);

@@ -1,0 +1,79 @@
+// Runs in the extension's isolated world, once per phase of one operation.
+export function operate(name, path, phase, token, prompt) {
+  try {
+    const dot = name === "Exrem";
+    if (location.href !== path) throw Error("Destination changed");
+    const url = new URL(path);
+    if (dot && (url.origin !== "https://chatgpt.com" || !/^\/dots\/[A-Za-z0-9~_-]+$/.test(url.pathname) || document.title !== "Exrem")) throw Error("Dot identity changed");
+    if (!dot && (url.origin !== "https://muse.ai")) throw Error("Muse identity changed");
+    if (phase === "snapshot") {
+      const binding = globalThis.panelizeAgentBinding;
+      if (!binding || binding.signal.aborted || globalThis.panelizeBoundToken !== token || binding.title !== document.title)
+        throw Error("Conversation changed. Bind conversations again.");
+      const lines = dot
+        ? [...document.querySelectorAll("article[data-message-id] .message-content")].slice(-30).map(node => node.innerText)
+        : [document.querySelector('[role="log"][data-hatch-chat-column]')?.innerText ?? ""];
+      return {text: lines.join("\n\n").trim().slice(-24000)};
+    }
+    const visible = e => e.checkVisibility() && e.getBoundingClientRect().width > 0;
+    const selector = dot ? '[contenteditable=true][aria-label="Message"]' : 'textarea[aria-label="Message"]';
+    const editors = [...document.querySelectorAll(selector)].filter(visible);
+    if (editors.length !== 1) throw Error("Unique visible composer required");
+    const editor = editors[0];
+    const value = () => dot ? editor.innerText.trim() : editor.value.trim();
+    if (phase === "bind") {
+      globalThis.panelizeAgentBinding?.abort();
+      const binding = new AbortController();
+      binding.title = document.title;
+      globalThis.panelizeAgentBinding = binding;
+      globalThis.panelizeBoundEditor = editor;
+      globalThis.panelizeBoundToken = token;
+      const invalidate = () => binding.abort();
+      for (const event of ["pointerdown","keydown","popstate","hashchange","pagehide"]) {
+        window.addEventListener(event,invalidate,{capture:true,signal:binding.signal});
+      }
+      return "Bound";
+    }
+    if (globalThis.panelizeAgentBinding?.signal.aborted !== false || globalThis.panelizeAgentBinding.title !== document.title || globalThis.panelizeBoundEditor !== editor || globalThis.panelizeBoundToken !== token)
+      throw Error("Conversation changed. Bind destinations again.");
+    if (phase === "inspect") {
+      if (editor.disabled || editor.readOnly) throw Error("Composer is unavailable");
+      if (value() && value() !== prompt.trim()) throw Error("Composer contains a different draft");
+      globalThis.panelizeOperation = {token, editor};
+      return value() ? "Matching draft ready" : "Ready";
+    }
+    const bound = globalThis.panelizeOperation;
+    if (bound?.token !== token || bound.editor !== editor) throw Error("Composer changed");
+    if (phase === "prepare") {
+      if (value() === prompt.trim()) return "Matching draft retained";
+      if (value()) throw Error("Composer contains a different draft");
+      editor.focus();
+      if (dot) {
+        if (!document.execCommand("insertText", false, prompt)) throw Error("Composer rejected draft");
+      } else {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(editor,prompt);
+        editor.dispatchEvent(new Event("input",{bubbles:true}));
+      }
+      return "Draft placed";
+    }
+    if (value() !== prompt.trim()) throw Error("Draft changed");
+    const sendButtons = scope => [...scope.querySelectorAll("button")].filter(button =>
+      visible(button) && /^(send|send message)$/i.test((button.ariaLabel || button.title || button.innerText || "").trim()));
+    let scope = editor;
+    let buttons = [];
+    for (let depth = 0; depth < (dot ? 7 : 5) && scope; depth++, scope = scope.parentElement) {
+      buttons = sendButtons(scope);
+      if (buttons.length) break;
+    }
+    if (buttons.length !== 1) throw Error("Could not identify a unique Send button. Draft retained.");
+    if (buttons[0].disabled || buttons[0].getAttribute("aria-disabled") === "true") throw Error("Send control is disabled; draft retained");
+    if (phase === "send") {
+      delete globalThis.panelizeOperation;
+      buttons[0].click();
+      return "Send clicked; delivery unconfirmed";
+    }
+    return "Draft and send control verified";
+  } catch (error) {
+    return {error: error.message};
+  }
+}
