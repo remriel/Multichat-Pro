@@ -28,7 +28,7 @@ async function findMuse() {
   $("muse").replaceChildren(new Option("Select an open tab",""));
   const tabs = await chrome.tabs.query({url:"https://muse.ai/*"});
   for (const tab of tabs) {
-    $("muse").add(new Option(tab.title+" · window "+tab.windowId+" · tab "+tab.id,tab.id));
+    $("muse").add(new Option(tab.title + " (tab " + tab.id + ")", tab.id));
   }
   return tabs;
 }
