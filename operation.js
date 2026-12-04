@@ -1,5 +1,5 @@
 // Runs in the extension's isolated world, once per phase of one operation.
-export function operate(name, path, phase, token, prompt) {
+export function operate(name, path, phase, token, prompt, replaceDraft = false) {
   try {
     const dot = name === "Exrem";
     if (location.href !== path) throw Error("Destination changed");
@@ -38,17 +38,26 @@ export function operate(name, path, phase, token, prompt) {
       throw Error("Conversation changed. Bind destinations again.");
     if (phase === "inspect") {
       if (editor.disabled || editor.readOnly) throw Error("Composer is unavailable");
-      if (value() && value() !== prompt.trim()) throw Error("Composer contains a different draft");
-      globalThis.panelizeOperation = {token, editor};
+      const draft = value();
+      globalThis.panelizeOperation = {token, editor, draft};
+      if (draft && draft !== prompt.trim()) return {conflict: true};
       return value() ? "Matching draft ready" : "Ready";
     }
     const bound = globalThis.panelizeOperation;
     if (bound?.token !== token || bound.editor !== editor) throw Error("Composer changed");
     if (phase === "prepare") {
       if (value() === prompt.trim()) return "Matching draft retained";
-      if (value()) throw Error("Composer contains a different draft");
+      if (value() !== bound.draft) throw Error("Draft changed. Check both destinations again.");
+      if (value() && !replaceDraft) throw Error("Composer contains a different draft");
       editor.focus();
       if (dot) {
+        if (value()) {
+          const range = document.createRange();
+          range.selectNodeContents(editor);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
         if (!document.execCommand("insertText", false, prompt)) throw Error("Composer rejected draft");
       } else {
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(editor,prompt);

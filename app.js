@@ -38,19 +38,24 @@ action("view",async()=>{
   const t=await chrome.tabs.update(Number($("muse").value),{active:true});
   await chrome.windows.update(t.windowId,{focused:true});
 });
-async function step(route,phase,prompt="") {
+async function step(route,phase,prompt="",replaceDraft=false) {
   const target=route.documentId ? {tabId:route.id,documentIds:[route.documentId]} : {tabId:route.id};
-  const [frame]=await chrome.scripting.executeScript({target,func:operate,args:[route.name,route.url,phase,route.token,prompt]});
+  const [frame]=await chrome.scripting.executeScript({target,func:operate,args:[route.name,route.url,phase,route.token,prompt,replaceDraft]});
   if(frame?.result?.error) throw Error(frame.result.error);
   if(!frame?.result) throw Error(frame?.error?.message || "Destination check failed");
   route.documentId=frame.documentId;
   if (phase === "snapshot") return frame.result.text;
+  if (frame.result.conflict) {
+    show(route.name,"Different draft in this conversation");
+    return false;
+  }
   show(route.name,frame.result);
+  return true;
 }
-async function all(routes,phase,prompt) {
-  const result=await Promise.allSettled(routes.map(route=>step(route,phase,prompt)));
+async function all(routes,phase,prompt, replaceDraft=false) {
+  const result=await Promise.allSettled(routes.map(route=>step(route,phase,prompt,replaceDraft)));
   result.forEach((r,i)=>{if(r.status==="rejected")show(routes[i].name,r.reason.message)});
-  return result.every(r=>r.status==="fulfilled");
+  return result.every(r=>r.status==="fulfilled" && r.value !== false);
 }
 function exactDotUrl() {
   const url = $("dot").value.trim();
@@ -127,7 +132,19 @@ action("dry",()=>all(bound,"inspect",$("prompt").value));
 action("send",async()=>{
   const prompt=$("prompt").value;
   if(!prompt.trim())throw Error("Enter a prompt");
-  if(!await all(bound,"inspect",prompt) || !await all(bound,"prepare",prompt))return;
+  const checks = await Promise.allSettled(bound.map(route => step(route,"inspect",prompt)));
+  const failures = checks.filter(result => result.status === "rejected");
+  if (failures.length) {
+    checks.forEach((result,index) => {
+      if (result.status === "rejected") show(bound[index].name,result.reason.message);
+    });
+    return;
+  }
+  const conflicts = bound.filter((route,index) => checks[index].value === false);
+  if (conflicts.length && !window.confirm(
+    "Replace the unsent draft in "+conflicts.map(route=>route.name).join(" and ")+" with your shared prompt and send to both agents?"
+  )) return;
+  if(!await all(bound,"prepare",prompt,Boolean(conflicts.length)))return;
   await new Promise(resolve=>setTimeout(resolve,250));
   if(await all(bound,"verify",prompt)) {
     await all(bound,"send",prompt);
