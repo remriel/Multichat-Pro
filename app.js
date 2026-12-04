@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
 const show = (name, text) => { $(name === "Workspace" ? "workspace" : name.toLowerCase()+"-status").textContent = text; };
 let bound = [];
+let busy = false;
 function reset() {
   bound = [];
   for (const name of ["muse", "exrem"]) $(name+"-thread").textContent = "";
@@ -14,6 +15,8 @@ function action(id,fn) {
   $(id).onclick=()=>runAction(fn);
 }
 async function runAction(fn) {
+    if (busy) return;
+    busy = true;
     const buttons=[...document.querySelectorAll("button,input,textarea,select")];
     buttons.forEach(e=>e.disabled=true);
     $("workspace").textContent = "";
@@ -21,6 +24,7 @@ async function runAction(fn) {
     finally {
       buttons.forEach(e=>e.disabled=false);
       for(const key of ["tile","dry","send"]) $(key).disabled=!bound.length;
+      busy = false;
     }
 }
 async function findMuse() {
@@ -170,6 +174,19 @@ async function refreshPanels() {
     }
   }
 }
-setInterval(refreshPanels, 1800);
+setInterval(async () => {
+  if (busy) return;
+  if (bound.length) {
+    const results = await Promise.allSettled(bound.map(route => step(route, "snapshot")));
+    if (results.some(result => result.status === "rejected")) {
+      reset();
+    } else {
+      await refreshPanels();
+    }
+    return;
+  }
+  if (document.activeElement === $("muse") || document.activeElement === $("dot")) return;
+  await runAction(detectAndBind);
+}, 5000);
 
 await runAction(detectAndBind);
