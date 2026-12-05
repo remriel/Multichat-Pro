@@ -91,3 +91,7 @@ body { background: var(--chrome); color: var(--ink); font-family: "Instrument Sa
 @media (max-width: 640px) {
   .input-actions { margin-left: auto; }
 }
+
+.live-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: var(--paper); }
+.live-frame[hidden], .thread[hidden] { display: none; }
+.toolbar-right label { display: inline-flex; align-items: center; white-space: nowrap; gap: 6px; }

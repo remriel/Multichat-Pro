@@ -10,7 +10,8 @@ function reset() {
 }
 for (const id of ["muse","dot"]) $(id).oninput=reset;
 import {operate} from "./operation.js";
-const {agentDotUrl, rememberedMuse} = await chrome.storage.local.get(["agentDotUrl", "rememberedMuse"]);
+const {agentDotUrl, rememberedMuse, embeddedPanels} = await chrome.storage.local.get(["agentDotUrl", "rememberedMuse", "embeddedPanels"]);
+$("embedded").checked = embeddedPanels !== false;
 $("dot").value = agentDotUrl || "";
 function action(id,fn) {
   $(id).onclick=()=>runAction(fn);
@@ -24,7 +25,8 @@ async function runAction(fn) {
     try {await fn()} catch(e){show("Workspace",e.message)}
     finally {
       buttons.forEach(e=>e.disabled=false);
-      for(const key of ["tile","dry","send"]) $(key).disabled=!bound.length;
+      for(const key of ["dry","send"]) $(key).disabled=!bound.length;
+      $("tile").disabled=!bound.length || $("embedded").checked;
       busy = false;
     }
 }
@@ -38,14 +40,20 @@ async function findMuse() {
   return tabs;
 }
 action("list", detectAndBind);
+$("embedded").onchange = () => runAction(async () => {
+  await chrome.storage.local.set({embeddedPanels:$("embedded").checked});
+  reset();
+  await detectAndBind();
+});
 action("view",async()=>{
+  if ($("embedded").checked) return bindFrames();
   if(!$("muse").value) throw Error("Select a Muse tab");
   const t=await chrome.tabs.update(Number($("muse").value),{active:true});
   await chrome.windows.update(t.windowId,{focused:true});
 });
 async function step(route,phase,prompt="",replaceDraft=false) {
   const target=route.documentId ? {tabId:route.id,documentIds:[route.documentId]} : {tabId:route.id};
-  const [frame]=await chrome.scripting.executeScript({target,func:operate,args:[route.name,route.url,phase,route.token,prompt,replaceDraft]});
+  const [frame]=await chrome.scripting.executeScript({target,func:operate,args:[route.name,route.url,phase,route.token,prompt,replaceDraft,route.expectedTitle]});
   if(frame?.result?.error) throw Error(frame.result.error);
   if(!frame?.result) throw Error(frame?.error?.message || "Destination check failed");
   route.documentId=frame.documentId;
@@ -68,6 +76,7 @@ function exactDotUrl() {
   return url;
 }
 action("open-dot", async () => {
+  if ($("embedded").checked) return bindFrames();
   const url = exactDotUrl();
   const existing = (await chrome.tabs.query({url:"https://chatgpt.com/*"})).find(t=>t.url===url);
   if (existing) {
@@ -78,6 +87,7 @@ action("open-dot", async () => {
   }
 });
 async function bind() {
+  if ($("embedded").checked) return bindFrames();
   reset();
   const url=exactDotUrl();
   if (!$("muse").value) throw Error("Select the Muse conversation first");
@@ -97,6 +107,67 @@ async function bind() {
 }
 action("bind", bind);
 
+function showLivePanels(enabled) {
+  for (const name of ["muse", "exrem"]) {
+    const frame = $(name+"-frame");
+    frame.hidden = !enabled;
+    $(name+"-thread").hidden = enabled;
+    if (!enabled) frame.removeAttribute("src");
+  }
+}
+
+async function bindFrames() {
+  showLivePanels(true);
+  const {rememberedMuse: saved} = await chrome.storage.local.get("rememberedMuse");
+  const muse = new URL(saved?.url ?? "https://muse.ai/");
+  if (muse.origin !== "https://muse.ai") throw Error("Saved Muse URL is invalid.");
+  if (!$("dot").value.trim()) {
+    show("Exrem","Enter your exact Dot URL and click Bind.");
+    return;
+  }
+  const dot = exactDotUrl();
+  const definitions = [["Muse",muse.href],["Exrem",dot]];
+  const headers = ["x-frame-options","content-security-policy"].map(header=>({header,operation:"remove"}));
+  const tab = await chrome.tabs.getCurrent();
+  if (!tab?.id) throw Error("Open the workspace in a Chrome tab.");
+  const rules = definitions.map(([name,url],index)=>({
+    id:100+index, priority:1,
+    action:{type:"modifyHeaders",responseHeaders:headers},
+    condition:{
+      urlFilter:"|"+url+"|",
+      initiatorDomains:[chrome.runtime.id],
+      tabIds:[tab.id],
+      resourceTypes:["sub_frame"]
+    }
+  }));
+  const changed = definitions.some(([name,url])=>$(name.toLowerCase()+"-frame").getAttribute("src")!==url);
+  if (changed) {
+    reset();
+    await chrome.declarativeNetRequest.updateSessionRules({removeRuleIds:[100,101],addRules:rules});
+    for (const [name,url] of definitions) {
+      const element = $(name.toLowerCase()+"-frame");
+      if (element.getAttribute("src")!==url) element.src=url;
+      show(name,"Loading live chat.");
+    }
+    return;
+  }
+  const frames = await chrome.webNavigation.getAllFrames({tabId:tab.id});
+  const routes = [];
+  for (const [name,url] of definitions) {
+    const matches = frames.filter(frame=>frame.parentFrameId===0 && frame.url===url && !frame.errorOccurred);
+    if (matches.length!==1) {
+      show(name,"Waiting for the exact live chat.");
+      continue;
+    }
+    routes.push({name,url,id:tab.id,documentId:matches[0].documentId,expectedTitle:name==="Muse"?saved?.title:undefined,token:crypto.randomUUID()});
+  }
+  if (routes.length!==2) return;
+  if (await all(routes,"bind")) {
+    await chrome.storage.local.set({agentDotUrl:dot});
+    bound=routes;
+  }
+}
+
 async function openInBackground(url) {
   if (reopened.has(url)) return;
   reopened.add(url);
@@ -109,6 +180,9 @@ async function openInBackground(url) {
 }
 
 async function detectAndBind() {
+  if ($("embedded").checked) return bindFrames();
+  showLivePanels(false);
+  await chrome.declarativeNetRequest.updateSessionRules({removeRuleIds:[100,101]});
   const tabs = await findMuse();
   const saved = (await chrome.storage.local.get("rememberedMuse")).rememberedMuse ?? rememberedMuse;
   const matching = tabs.filter(tab => tab.url === saved?.url && tab.title === saved.title);
@@ -175,6 +249,7 @@ action("send",async()=>{
 
 
 async function refreshPanels() {
+  if ($("embedded").checked) return;
   for (const route of bound) {
     const panel = $(route.name.toLowerCase()+"-thread");
     try {

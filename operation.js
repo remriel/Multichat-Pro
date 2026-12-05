@@ -1,11 +1,11 @@
 // Runs in the extension's isolated world, once per phase of one operation.
-export function operate(name, path, phase, token, prompt, replaceDraft = false) {
+export function operate(name, path, phase, token, prompt, replaceDraft = false, expectedTitle = null) {
   try {
     const dot = name === "Exrem";
     if (location.href !== path) throw Error("Destination changed");
     const url = new URL(path);
     if (dot && (url.origin !== "https://chatgpt.com" || !/^\/dots\/[A-Za-z0-9~_-]+$/.test(url.pathname) || document.title !== "Exrem")) throw Error("Dot identity changed");
-    if (!dot && (url.origin !== "https://muse.ai")) throw Error("Muse identity changed");
+    if (!dot && (url.origin !== "https://muse.ai" || (expectedTitle && document.title !== expectedTitle))) throw Error("Muse identity changed");
     if (phase === "snapshot") {
       const binding = globalThis.panelizeAgentBinding;
       if (!binding || binding.signal.aborted || globalThis.panelizeBoundToken !== token || binding.title !== document.title)

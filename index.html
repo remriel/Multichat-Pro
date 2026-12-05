@@ -12,7 +12,7 @@
 <div id="app">
   <header id="toolbar">
     <div class="toolbar-left"><span class="app-title">Muse + Exrem</span></div>
-    <div class="toolbar-right">
+    <div class="toolbar-right"><label><input id="embedded" type="checkbox"> Live panels</label>
       <button id="tile" class="toolbar-btn" disabled title="Open both original conversations side by side"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span><span class="btn-text">Open chats</span></button>
     </div>
   </header>
@@ -28,6 +28,7 @@
         </header>
         <div class="destination"><select id="muse" aria-label="Muse conversation"><option value="">Select a Muse conversation</option></select><output id="muse-status" aria-live="polite"></output></div>
         <div class="panel-iframe-container thread" id="muse-thread" tabindex="0" aria-label="Muse conversation"></div>
+        <iframe id="muse-frame" class="live-frame" title="Muse live chat" hidden></iframe>
       </section>
       <section class="panel-item">
         <header class="panel-header">
@@ -38,6 +39,7 @@
         </header>
         <div class="destination"><input type="url" id="dot" aria-label="Exact Dot URL" placeholder="https://chatgpt.com/dots/…"><output id="exrem-status" aria-live="polite"></output></div>
         <div class="panel-iframe-container thread" id="exrem-thread" tabindex="0" aria-label="Exrem conversation"></div>
+        <iframe id="exrem-frame" class="live-frame" title="Exrem live chat" hidden></iframe>
       </section>
     </div>
   </main>
