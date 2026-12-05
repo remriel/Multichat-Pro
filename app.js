@@ -2,6 +2,7 @@ const $ = id => document.getElementById(id);
 const show = (name, text) => { $(name === "Workspace" ? "workspace" : name.toLowerCase()+"-status").textContent = text; };
 let bound = [];
 let busy = false;
+const reopened = new Set();
 function reset() {
   bound = [];
   for (const name of ["muse", "exrem"]) $(name+"-thread").textContent = "";
@@ -50,7 +51,7 @@ async function step(route,phase,prompt="",replaceDraft=false) {
   route.documentId=frame.documentId;
   if (phase === "snapshot") return frame.result.text;
   if (frame.result.conflict) {
-    show(route.name,"Different draft in this conversation");
+    show(route.name,"Draft will be replaced by Send All");
     return false;
   }
   show(route.name,frame.result);
@@ -96,27 +97,44 @@ async function bind() {
 }
 action("bind", bind);
 
+async function openInBackground(url) {
+  if (reopened.has(url)) return;
+  reopened.add(url);
+  try {
+    await chrome.tabs.create({url, active:false});
+  } catch (error) {
+    reopened.delete(url);
+    throw error;
+  }
+}
+
 async function detectAndBind() {
   const tabs = await findMuse();
   const saved = (await chrome.storage.local.get("rememberedMuse")).rememberedMuse ?? rememberedMuse;
-  const selected = tabs.find(tab => tab.id === saved?.id && tab.url === saved.url && tab.title === saved.title)
-    ?? (tabs.length === 1 ? tabs[0] : null);
-  if (!selected) {
-    show("Muse", tabs.length ? "Choose which open Muse conversation to bind." : "Open a Muse conversation, then refresh.");
-    return;
+  const matching = tabs.filter(tab => tab.url === saved?.url && tab.title === saved.title);
+  const selected = matching.find(tab => tab.id === saved?.id)
+    ?? (matching.length === 1 ? matching[0] : null)
+    ?? (!saved && tabs.length === 1 ? tabs[0] : null);
+  if (saved && !tabs.length && new URL(saved.url).origin === "https://muse.ai") {
+    await openInBackground(saved.url);
   }
-  $("muse").value = String(selected.id);
+  if (selected) $("muse").value = String(selected.id);
+  else show("Muse", tabs.length ? "Choose your saved Muse conversation." : "Waiting for the saved Muse conversation.");
   if (!$("dot").value.trim()) {
     show("Exrem", "Enter your exact Dot URL once to enable automatic binding.");
     return;
   }
   const url = exactDotUrl();
-  const exactTabs = (await chrome.tabs.query({url:"https://chatgpt.com/*"}))
-    .filter(tab => tab.url === url && tab.title === "Exrem");
+  const dotTabs = (await chrome.tabs.query({url:"https://chatgpt.com/*"})).filter(tab => tab.url === url || tab.pendingUrl === url);
+  if (!dotTabs.length) await openInBackground(url);
+  const exactTabs = dotTabs.filter(tab => tab.url === url && tab.title === "Exrem");
   if (exactTabs.length !== 1) {
-    show("Exrem", exactTabs.length ? "Close duplicate tabs for the exact Exrem Dot." : "Open the exact Exrem Dot, then refresh.");
+    show("Exrem", exactTabs.length ? "Close duplicate tabs for the exact Exrem Dot." : "Waiting for the exact Exrem Dot.");
     return;
   }
+  if (!selected) return;
+  reopened.delete(url);
+  reopened.delete(selected.url);
   await bind();
 }
 action("tile",async()=>{
@@ -144,17 +162,15 @@ action("send",async()=>{
     });
     return;
   }
-  const conflicts = bound.filter((route,index) => checks[index].value === false);
-  if (conflicts.length && !window.confirm(
-    "Replace the unsent draft in "+conflicts.map(route=>route.name).join(" and ")+" with your shared prompt and send to both agents?"
-  )) return;
-  if(!await all(bound,"prepare",prompt,Boolean(conflicts.length)))return;
-  await new Promise(resolve=>setTimeout(resolve,250));
-  if(await all(bound,"verify",prompt)) {
-    await all(bound,"send",prompt);
-  } else {
-    show("Workspace","Send stopped. Review any drafts in the two tabs before retrying.");
+  if(!await all(bound,"prepare",prompt,true))return;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    if (await all(bound,"verify",prompt)) {
+      await all(bound,"send",prompt);
+      return;
+    }
+    await new Promise(resolve=>setTimeout(resolve,250));
   }
+  show("Workspace","Neither message was sent. A destination was unable to accept the shared prompt.");
 });
 
 

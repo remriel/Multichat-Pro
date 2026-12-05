@@ -46,8 +46,8 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false) 
     const bound = globalThis.panelizeOperation;
     if (bound?.token !== token || bound.editor !== editor) throw Error("Composer changed");
     if (phase === "prepare") {
-      if (value() === prompt.trim()) return "Matching draft retained";
-      if (value() !== bound.draft) throw Error("Draft changed. Check both destinations again.");
+      if (!replaceDraft && value() === prompt.trim()) return "Matching draft retained";
+      if (!replaceDraft && value() !== bound.draft) throw Error("Draft changed. Check both destinations again.");
       if (value() && !replaceDraft) throw Error("Composer contains a different draft");
       editor.focus();
       if (dot) {
