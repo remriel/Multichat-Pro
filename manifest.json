@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Muse + Exrem",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Send one prompt to your selected Muse conversation and exact Exrem Dot.",
   "permissions": [
     "scripting",

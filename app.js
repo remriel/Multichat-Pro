@@ -53,7 +53,7 @@ action("view",async()=>{
 });
 async function step(route,phase,prompt="",replaceDraft=false) {
   const target=route.documentId ? {tabId:route.id,documentIds:[route.documentId]} : {tabId:route.id};
-  const [frame]=await chrome.scripting.executeScript({target,func:operate,args:[route.name,route.url,phase,route.token,prompt,replaceDraft,route.expectedTitle]});
+  const [frame]=await chrome.scripting.executeScript({target,func:operate,args:[route.name,route.url,phase,route.token,prompt,replaceDraft,route.expectedTitle ?? null]});
   if(frame?.result?.error) throw Error(frame.result.error);
   if(!frame?.result) throw Error(frame?.error?.message || "Destination check failed");
   route.documentId=frame.documentId;
@@ -159,7 +159,7 @@ async function bindFrames() {
       show(name,"Waiting for the exact live chat.");
       continue;
     }
-    routes.push({name,url,id:tab.id,documentId:matches[0].documentId,expectedTitle:name==="Muse"?saved?.title:undefined,token:crypto.randomUUID()});
+    routes.push({name,url,id:tab.id,documentId:matches[0].documentId,expectedTitle:name==="Muse" && saved?.title !== "Muse" ? saved?.title : null,token:crypto.randomUUID()});
   }
   if (routes.length!==2) return;
   if (await all(routes,"bind")) {
