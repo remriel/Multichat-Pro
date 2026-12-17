@@ -13,6 +13,14 @@ function reset() {
 for (const id of ["muse","dot"]) $(id).oninput=()=>{ settingsDirty=true; pendingFrameBind=null; reset(); };
 import {operate} from "./operation.js";
 const isDotTitle = title => /^(?:Exrem|Dot)$/i.test(title ?? "");
+// A saved Muse title is only a hint. Titles drift as a conversation loads,
+// gets renamed, or was stored as the generic placeholder "Muse" by the
+// live-panel path. The saved URL is the identity; a missing or generic
+// title must never block automatic binding.
+const realMuseTitle = saved => {
+  const title = saved?.title?.trim();
+  return title && title !== "Muse" ? title : null;
+};
 const {agentDotUrl, embeddedPanels} = await chrome.storage.local.get(["agentDotUrl", "embeddedPanels"]);
 $("embedded").checked = embeddedPanels !== false;
 $("dot").value = agentDotUrl || "";
@@ -99,7 +107,7 @@ async function bind(savedMuse = null) {
   const muse=await chrome.tabs.get(Number($("muse").value));
   const matches=(await chrome.tabs.query({url:"https://chatgpt.com/*"})).filter(t=>t.url===url && isDotTitle(t.title));
   if(matches.length!==1)throw Error("Exactly one matching Dot tab required");
-  if (savedMuse && (muse.url !== savedMuse.url || muse.title !== savedMuse.title)) throw Error("Saved Muse route changed.");
+  if (savedMuse && muse.url !== savedMuse.url) throw Error("Saved Muse route changed.");
   const tabs=[["Muse",muse],["Exrem",matches[0]]];
   const routes=tabs.map(([name,t])=>({name,id:t.id,url:t.url,expectedTitle:t.title,token:crypto.randomUUID()}));
     if (await all(routes,"bind")) {
@@ -162,18 +170,20 @@ async function bindFrames() {
     return;
   }
   const frames = await chrome.webNavigation.getAllFrames({tabId:tab.id});
+  const sameUrl = (a,b) => typeof a === "string" && a.replace(/\/$/,"") === b.replace(/\/$/,"");
   const routes = [];
   for (const [name,url] of definitions) {
-    const matches = frames.filter(frame=>frame.parentFrameId===0 && frame.url===url && !frame.errorOccurred);
+    const matches = frames.filter(frame=>frame.parentFrameId===0 && sameUrl(frame.url,url) && !frame.errorOccurred);
     if (matches.length!==1) {
       show(name,"Waiting for the exact live chat.");
       continue;
     }
-    routes.push({name,url,id:tab.id,documentId:matches[0].documentId,expectedTitle:name==="Muse" ? (saved?.title ?? "Muse") : null,token:crypto.randomUUID()});
+    routes.push({name,url:matches[0].url,id:tab.id,documentId:matches[0].documentId,expectedTitle:name==="Muse" ? realMuseTitle(saved) : null,token:crypto.randomUUID()});
   }
   if (routes.length!==2) return;
   if (await all(routes,"bind")) {
-    await chrome.storage.local.set({agentDotUrl:dot, ...(saved ? {} : {rememberedMuse:{url:muse.href,title:"Muse"}})});
+    const rememberedMuse = {url:muse.href, ...(saved?.id ? {id:saved.id} : {}), ...(realMuseTitle(saved) ? {title:realMuseTitle(saved)} : {})};
+    await chrome.storage.local.set({agentDotUrl:dot, rememberedMuse});
     bound=routes;
     settingsDirty=false;
     pendingFrameBind=null;
@@ -197,7 +207,7 @@ async function detectAndBind() {
   await chrome.declarativeNetRequest.updateSessionRules({removeRuleIds:[100,101]});
   const tabs = await findMuse();
   const {rememberedMuse:saved} = await chrome.storage.local.get("rememberedMuse");
-  const matching = tabs.filter(tab => tab.url === saved?.url && tab.title === saved.title);
+  const matching = tabs.filter(tab => tab.url === saved?.url);
   const selected = matching.find(tab => tab.id === saved?.id)
     ?? (matching.length === 1 ? matching[0] : null);
   if (saved && !tabs.some(tab => tab.url === saved.url || tab.pendingUrl === saved.url) && new URL(saved.url).origin === "https://muse.ai") {
@@ -287,7 +297,7 @@ async function checkBindings() {
       return;
     }
     const {agentDotUrl:savedDot, rememberedMuse:savedMuse} = await chrome.storage.local.get(["agentDotUrl","rememberedMuse"]);
-    if (!savedMuse?.url || !savedMuse?.title || !savedDot || savedDot !== $("dot").value.trim()) return;
+    if (!savedMuse?.url || !savedDot || savedDot !== $("dot").value.trim()) return;
     if (busy || settingsDirty) return;
     const snapshot = [...bound];
     if (snapshot.length === 2) {
@@ -310,18 +320,24 @@ async function checkBindings() {
 // Saved destinations already survive reloads in chrome.storage.local.
 // The first check may have just opened the saved pages. Probe for their
 // composers during startup rather than waiting through the steady-state timer.
+// A cold standalone window can need far longer than the first fast window:
+// sign-in redirects and slow first paints routinely pass 20 seconds. Keep
+// probing at a slower pace until the pair binds, the settings change, or
+// the long startup budget ends; the 30-second check remains after that.
 const STARTUP_RETRY_MS = 500;
-const STARTUP_ATTEMPTS = 40;
-async function bindOnPageLoad(attempts = STARTUP_ATTEMPTS) {
+const STARTUP_SLOW_MS = 3000;
+const STARTUP_FAST_ATTEMPTS = 40;
+const STARTUP_MAX_ATTEMPTS = 240;
+async function bindOnPageLoad(attempts = STARTUP_MAX_ATTEMPTS, elapsed = 0) {
   if (settingsDirty || bound.length === 2) return;
   // No auto-select for a first-use install with an empty or incomplete pair.
   if (!$("dot").value.trim()) return;
   const saved = await chrome.storage.local.get("rememberedMuse");
-  if (!saved.rememberedMuse?.url || !saved.rememberedMuse?.title) return;
+  if (!saved.rememberedMuse?.url) return;
   await checkBindings();
-  if (!settingsDirty && bound.length !== 2 && attempts > 1) {
-    setTimeout(() => { void bindOnPageLoad(attempts - 1).catch(reportStartupError); }, STARTUP_RETRY_MS);
-  }
+  if (settingsDirty || bound.length === 2 || attempts <= 1) return;
+  const delay = elapsed < STARTUP_FAST_ATTEMPTS ? STARTUP_RETRY_MS : STARTUP_SLOW_MS;
+  setTimeout(() => { void bindOnPageLoad(attempts - 1, elapsed + 1).catch(reportStartupError); }, delay);
 }
 function reportStartupError(error) {
   if (!busy && !settingsDirty) show("Workspace",error.message);
