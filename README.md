@@ -1,28 +1,33 @@
 # Musedot
 
-A standalone Chrome extension with two conversation panels and a shared Send All button.
+**One prompt. Two conversations. Side by side.**
 
-Extract the release ZIP. Open Chrome's Extensions page, enable Developer mode, and choose Load unpacked. Select the extracted folder.
+Musedot puts [Muse](https://muse.ai/) and your ChatGPT Dot in one browser workspace. Send the same brief to both, compare their answers as they arrive, then follow up in either chat without juggling tabs.
 
-Open your Muse conversation and enter your exact Dot URL. Pick the Muse tab, open the Dot, then bind both conversations. Dry run checks both destinations without entering or submitting a prompt.
+[**Download Musedot**](https://github.com/remriel/Musedot/releases/latest) · [Report an issue](https://github.com/remriel/Musedot/issues)
 
-The extension shows text from the bound conversations and opens the original tabs for full chat controls. The Dot URL is stored locally. The source package contains no personal route or session data.
+## What it does
 
-The comparison UI uses styles from [Manho/Panelize](https://github.com/Manho/Panelize) under the included MIT license.
+- **Compare two takes.** Give both assistants the same question or brief and read their replies side by side.
+- **Keep your chats ready.** Musedot remembers the pair in your browser, reconnects on page load, and checks for lost bindings about every 30 seconds while the workspace is open.
+- **Choose your view.** Show both conversations, focus on just one, or go full-screen.
+- **Stay in control.** Dry Run checks both destinations. Reconnecting never sends anything. **Send both** is a separate, explicit action and can replace an existing draft in either destination.
 
-## 1.3.0: Chat-first workspace
-- Both chats fill the window side by side at desktop widths. Select Muse or Dot to focus one chat without reloading either panel.
-- Narrow windows show one chat at a time, with both selectors in the header.
-- The full-screen icon hides browser chrome where supported. Esc exits full screen.
-- The shared composer stays one line tall until text wraps. Existing routing and permissions are unchanged.
-## 1.4.0: Recover lost bindings
-- Every 30 seconds while the workspace is open, recheck the two connections and reconnect only to the saved conversations if a binding is lost. Chrome may delay checks in suspended background tabs.
-- Recovery won't click Send, replace drafts, select a different conversation or interrupt an active send. If the saved chat is ambiguous, pick it manually again.
-- Updating in the same unpacked folder keeps the extension ID and saved settings. In Chrome or Edge, click **Reload** on the extension and reopen its workspace. Do not remove and reinstall it if you want to retain settings.
+## Get started
 
-## 1.4.1: Musedot
-The extension and the existing private repository now use the Musedot name. The 30-second binding recovery is unchanged.
+1. Download the ZIP from [the latest release](https://github.com/remriel/Musedot/releases/latest) and extract it.
+2. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge. Enable **Developer mode**, click **Load unpacked**, and select the extracted folder.
+3. Open Musedot from your browser toolbar. Sign in to Muse and ChatGPT in that browser profile, select the Muse conversation, and paste the full URL for your ChatGPT Dot.
+4. Click **Bind** once to save the pair, then try **Dry run**. The next time you open Musedot, it reconnects to those saved conversations.
 
-## 1.4.2: Bind on page load
-- Successfully bound destinations are remembered locally across workspace reloads and browser restarts. Opening the workspace checks the saved pair immediately and retries briefly while the pages and composers load.
-- After startup, the existing 30-second check handles lost bindings. With no saved pair, pick and bind both chats once. An update in the same extension registration keeps the saved pair.
+Musedot is distributed as an unpacked extension through GitHub Releases. It isn’t affiliated with Muse or OpenAI and isn’t listed in the Chrome Web Store. You need working access to both services. For updates, replace the files in the same unpacked folder and reload the existing extension so your browser keeps its saved settings.
+
+## Privacy and permissions
+
+Chat destinations stay in this browser profile. Musedot has no separate backend, and your prompts go to the two services you choose when you click **Send both**. The extension needs access to Muse and ChatGPT tabs to locate their composers and display conversations. **Live panels** adjusts framing headers only for the selected pages inside its own workspace; turn it off to use regular browser tabs instead.
+
+## Contributing
+
+If a chat won’t bind, tell us your browser version, Musedot version, whether **Live panels** is on, and what the status says. **Don’t post private chat URLs or screenshots that show conversation contents or account details.**
+
+Run the binding regression tests with `node tests/auto-bind.test.mjs`. See [LICENSE](LICENSE) for licensing and the included Panelize attribution.
