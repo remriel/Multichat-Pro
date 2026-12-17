@@ -307,5 +307,24 @@ async function checkBindings() {
     checking = false;
   }
 }
+// Saved destinations already survive reloads in chrome.storage.local.
+// The first check may have just opened the saved pages. Probe for their
+// composers during startup rather than waiting through the steady-state timer.
+const STARTUP_RETRY_MS = 500;
+const STARTUP_ATTEMPTS = 40;
+async function bindOnPageLoad(attempts = STARTUP_ATTEMPTS) {
+  if (settingsDirty || bound.length === 2) return;
+  // No auto-select for a first-use install with an empty or incomplete pair.
+  if (!$("dot").value.trim()) return;
+  const saved = await chrome.storage.local.get("rememberedMuse");
+  if (!saved.rememberedMuse?.url || !saved.rememberedMuse?.title) return;
+  await checkBindings();
+  if (!settingsDirty && bound.length !== 2 && attempts > 1) {
+    setTimeout(() => { void bindOnPageLoad(attempts - 1).catch(reportStartupError); }, STARTUP_RETRY_MS);
+  }
+}
+function reportStartupError(error) {
+  if (!busy && !settingsDirty) show("Workspace",error.message);
+}
 setInterval(checkBindings,30000);
-await checkBindings();
+await bindOnPageLoad().catch(reportStartupError);
