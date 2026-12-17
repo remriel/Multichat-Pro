@@ -4,8 +4,16 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
     const dot = name === "Exrem";
     if (location.href !== path) throw Error("Destination changed");
     const url = new URL(path);
-    if (dot && (url.origin !== "https://chatgpt.com" || !/^\/dots\/[A-Za-z0-9~_-]+$/.test(url.pathname) || document.title !== "Exrem")) throw Error("Dot identity changed");
+    if (dot && (url.origin !== "https://chatgpt.com" || !/^\/dots\/[A-Za-z0-9~_-]+$/.test(url.pathname) || !/^(?:Exrem|Dot)$/i.test(document.title))) throw Error("Dot identity changed");
     if (!dot && (url.origin !== "https://muse.ai" || (expectedTitle && document.title !== expectedTitle))) throw Error("Muse identity changed");
+    if (phase === "health") {
+      const binding = globalThis.panelizeAgentBinding;
+      const selector = dot ? '[contenteditable=true][aria-label="Message"]' : 'textarea[aria-label="Message"]';
+      const candidates = [...document.querySelectorAll(selector)].filter(node => node.checkVisibility() && node.getBoundingClientRect().width > 0);
+      const editor = globalThis.panelizeBoundEditor;
+      return {healthy: binding?.signal.aborted === false && binding.title === document.title &&
+        globalThis.panelizeBoundToken === token && candidates.length === 1 && candidates[0] === editor};
+    }
     if (phase === "snapshot") {
       const binding = globalThis.panelizeAgentBinding;
       if (!binding || binding.signal.aborted || globalThis.panelizeBoundToken !== token || binding.title !== document.title)
