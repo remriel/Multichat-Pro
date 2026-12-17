@@ -1,4 +1,4 @@
-# Muse + Dot
+# Musedot
 
 A standalone Chrome extension with two conversation panels and a shared Send All button.
 
@@ -19,3 +19,6 @@ The comparison UI uses styles from [Manho/Panelize](https://github.com/Manho/Pan
 - Every 30 seconds while the workspace is open, recheck the two connections and reconnect only to the saved conversations if a binding is lost. Chrome may delay checks in suspended background tabs.
 - Recovery won't click Send, replace drafts, select a different conversation or interrupt an active send. If the saved chat is ambiguous, pick it manually again.
 - Updating in the same unpacked folder keeps the extension ID and saved settings. In Chrome or Edge, click **Reload** on the extension and reopen its workspace. Do not remove and reinstall it if you want to retain settings.
+
+## 1.4.1: Musedot
+The extension and the existing private repository now use the Musedot name. The 30-second binding recovery is unchanged.

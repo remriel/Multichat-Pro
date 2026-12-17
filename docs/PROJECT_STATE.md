@@ -1,4 +1,4 @@
-# Muse + Dot | Project state
+# Musedot | Project state
 
 Chrome and Edge Manifest V3 extension for side-by-side Muse and Dot chats. The unpacked package is self-contained. Existing URL and binding storage keys are preserved so users can update in place.
 
