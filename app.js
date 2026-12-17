@@ -3,14 +3,17 @@ const show = (name, text) => { $(name === "Workspace" ? "workspace" : name.toLow
 let bound = [];
 let busy = false;
 const reopened = new Set();
+let settingsDirty = false;
+let pendingFrameBind = null;
 function reset() {
   bound = [];
   for (const name of ["muse", "exrem"]) $(name+"-thread").textContent = "";
   for (const id of ["dry","send","tile"]) $(id).disabled=true;
 }
-for (const id of ["muse","dot"]) $(id).oninput=reset;
+for (const id of ["muse","dot"]) $(id).oninput=()=>{ settingsDirty=true; pendingFrameBind=null; reset(); };
 import {operate} from "./operation.js";
-const {agentDotUrl, rememberedMuse, embeddedPanels} = await chrome.storage.local.get(["agentDotUrl", "rememberedMuse", "embeddedPanels"]);
+const isDotTitle = title => /^(?:Exrem|Dot)$/i.test(title ?? "");
+const {agentDotUrl, embeddedPanels} = await chrome.storage.local.get(["agentDotUrl", "embeddedPanels"]);
 $("embedded").checked = embeddedPanels !== false;
 $("dot").value = agentDotUrl || "";
 function action(id,fn) {
@@ -19,7 +22,7 @@ function action(id,fn) {
 async function runAction(fn) {
     if (busy) return;
     busy = true;
-    const buttons=[...document.querySelectorAll("button,input,textarea,select")];
+    const buttons=[...document.querySelectorAll("button:not([data-layout]):not(#full-screen),input,textarea,select")];
     buttons.forEach(e=>e.disabled=true);
     $("workspace").textContent = "";
     try {await fn()} catch(e){show("Workspace",e.message)}
@@ -41,6 +44,7 @@ async function findMuse() {
 }
 action("list", detectAndBind);
 $("embedded").onchange = () => runAction(async () => {
+  pendingFrameBind=null;
   await chrome.storage.local.set({embeddedPanels:$("embedded").checked});
   reset();
   await detectAndBind();
@@ -58,6 +62,7 @@ async function step(route,phase,prompt="",replaceDraft=false) {
   if(!frame?.result) throw Error(frame?.error?.message || "Destination check failed");
   route.documentId=frame.documentId;
   if (phase === "snapshot") return frame.result.text;
+  if (phase === "health") return frame.result.healthy === true;
   if (frame.result.conflict) {
     show(route.name,"Draft will be replaced by Send All");
     return false;
@@ -86,26 +91,31 @@ action("open-dot", async () => {
     await chrome.tabs.create({url});
   }
 });
-async function bind() {
+async function bind(savedMuse = null) {
   if ($("embedded").checked) return bindFrames();
   reset();
   const url=exactDotUrl();
   if (!$("muse").value) throw Error("Select the Muse conversation first");
   const muse=await chrome.tabs.get(Number($("muse").value));
-  const matches=(await chrome.tabs.query({url:"https://chatgpt.com/*"})).filter(t=>t.url===url && t.title==="Exrem");
-  if(matches.length!==1)throw Error("Exactly one matching Exrem tab required");
+  const matches=(await chrome.tabs.query({url:"https://chatgpt.com/*"})).filter(t=>t.url===url && isDotTitle(t.title));
+  if(matches.length!==1)throw Error("Exactly one matching Dot tab required");
+  if (savedMuse && (muse.url !== savedMuse.url || muse.title !== savedMuse.title)) throw Error("Saved Muse route changed.");
   const tabs=[["Muse",muse],["Exrem",matches[0]]];
-  const routes=tabs.map(([name,t])=>({name,id:t.id,url:t.url,token:crypto.randomUUID()}));
+  const routes=tabs.map(([name,t])=>({name,id:t.id,url:t.url,expectedTitle:t.title,token:crypto.randomUUID()}));
     if (await all(routes,"bind")) {
     await chrome.storage.local.set({
       agentDotUrl:url,
       rememberedMuse:{id:muse.id, url:muse.url, title:muse.title}
     });
     bound=routes;
+    settingsDirty=false;
     await refreshPanels();
   }
 }
-action("bind", bind);
+action("bind", async () => {
+  if ($("embedded").checked) pendingFrameBind=exactDotUrl();
+  await bind();
+});
 
 function showLivePanels(enabled) {
   for (const name of ["muse", "exrem"]) {
@@ -159,12 +169,14 @@ async function bindFrames() {
       show(name,"Waiting for the exact live chat.");
       continue;
     }
-    routes.push({name,url,id:tab.id,documentId:matches[0].documentId,expectedTitle:name==="Muse" && saved?.title !== "Muse" ? saved?.title : null,token:crypto.randomUUID()});
+    routes.push({name,url,id:tab.id,documentId:matches[0].documentId,expectedTitle:name==="Muse" ? (saved?.title ?? "Muse") : null,token:crypto.randomUUID()});
   }
   if (routes.length!==2) return;
   if (await all(routes,"bind")) {
-    await chrome.storage.local.set({agentDotUrl:dot});
+    await chrome.storage.local.set({agentDotUrl:dot, ...(saved ? {} : {rememberedMuse:{url:muse.href,title:"Muse"}})});
     bound=routes;
+    settingsDirty=false;
+    pendingFrameBind=null;
   }
 }
 
@@ -184,12 +196,11 @@ async function detectAndBind() {
   showLivePanels(false);
   await chrome.declarativeNetRequest.updateSessionRules({removeRuleIds:[100,101]});
   const tabs = await findMuse();
-  const saved = (await chrome.storage.local.get("rememberedMuse")).rememberedMuse ?? rememberedMuse;
+  const {rememberedMuse:saved} = await chrome.storage.local.get("rememberedMuse");
   const matching = tabs.filter(tab => tab.url === saved?.url && tab.title === saved.title);
   const selected = matching.find(tab => tab.id === saved?.id)
-    ?? (matching.length === 1 ? matching[0] : null)
-    ?? (!saved && tabs.length === 1 ? tabs[0] : null);
-  if (saved && !tabs.length && new URL(saved.url).origin === "https://muse.ai") {
+    ?? (matching.length === 1 ? matching[0] : null);
+  if (saved && !tabs.some(tab => tab.url === saved.url || tab.pendingUrl === saved.url) && new URL(saved.url).origin === "https://muse.ai") {
     await openInBackground(saved.url);
   }
   if (selected) $("muse").value = String(selected.id);
@@ -201,15 +212,15 @@ async function detectAndBind() {
   const url = exactDotUrl();
   const dotTabs = (await chrome.tabs.query({url:"https://chatgpt.com/*"})).filter(tab => tab.url === url || tab.pendingUrl === url);
   if (!dotTabs.length) await openInBackground(url);
-  const exactTabs = dotTabs.filter(tab => tab.url === url && tab.title === "Exrem");
+  const exactTabs = dotTabs.filter(tab => tab.url === url && isDotTitle(tab.title));
   if (exactTabs.length !== 1) {
-    show("Exrem", exactTabs.length ? "Close duplicate tabs for the exact Exrem Dot." : "Waiting for the exact Exrem Dot.");
+    show("Exrem", exactTabs.length ? "Close duplicate tabs for the exact Dot." : "Waiting for the exact Dot.");
     return;
   }
-  if (!selected) return;
+  if (!selected || !saved) return;
   reopened.delete(url);
   reopened.delete(selected.url);
-  await bind();
+  await bind(saved);
 }
 action("tile",async()=>{
   const pair=bound.slice(0,2);
@@ -265,19 +276,36 @@ async function refreshPanels() {
     }
   }
 }
-setInterval(async () => {
-  if (busy) return;
-  if (bound.length) {
-    const results = await Promise.allSettled(bound.map(route => step(route, "snapshot")));
-    if (results.some(result => result.status === "rejected")) {
-      reset();
-    } else {
-      await refreshPanels();
+// Only recover already saved destinations. Never send prompts or change drafts.
+let checking = false;
+async function checkBindings() {
+  if (busy || checking || (settingsDirty && !pendingFrameBind) || document.activeElement === $("muse") || document.activeElement === $("dot")) return;
+  checking = true;
+  try {
+    if (pendingFrameBind && $("embedded").checked && pendingFrameBind === $("dot").value.trim()) {
+      await runAction(bindFrames);
+      return;
     }
-    return;
+    const {agentDotUrl:savedDot, rememberedMuse:savedMuse} = await chrome.storage.local.get(["agentDotUrl","rememberedMuse"]);
+    if (!savedMuse?.url || !savedMuse?.title || !savedDot || savedDot !== $("dot").value.trim()) return;
+    if (busy || settingsDirty) return;
+    const snapshot = [...bound];
+    if (snapshot.length === 2) {
+      const results = await Promise.allSettled(snapshot.map(route => step(route,"health")));
+      if (busy || settingsDirty || snapshot.some((route,i) => bound[i] !== route)) return;
+      if (results.every(result => result.status === "fulfilled" && result.value === true)) {
+        await refreshPanels();
+        return;
+      }
+      reset();
+      show("Workspace","Binding lost. Reconnecting to the saved conversations.");
+    }
+    if (!busy && !settingsDirty) await runAction(detectAndBind);
+  } catch (error) {
+    if (!busy && !settingsDirty) show("Workspace",error.message);
+  } finally {
+    checking = false;
   }
-  if (document.activeElement === $("muse") || document.activeElement === $("dot")) return;
-  await runAction(detectAndBind);
-}, 5000);
-
-await runAction(detectAndBind);
+}
+setInterval(checkBindings,30000);
+await checkBindings();

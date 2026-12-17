@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Muse + Exrem",
-  "version": "1.2.1",
-  "description": "Send one prompt to your selected Muse conversation and exact Exrem Dot.",
+  "name": "Muse + Dot",
+  "version": "1.4.0",
+  "description": "Send one prompt to the Muse and Dot conversations you select.",
   "permissions": [
     "scripting",
     "storage",
@@ -17,6 +17,6 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "Open Muse + Exrem"
+    "default_title": "Open Muse + Dot"
   }
 }
