@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Musedot",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Send one prompt to the Muse and Dot conversations you select.",
   "permissions": [
     "scripting",

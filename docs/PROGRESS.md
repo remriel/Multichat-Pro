@@ -5,3 +5,5 @@
 - Package release 1.4.0 from the reviewed main branch. Browser reloads are separate from copying the unpacked files.
 
 - 2026-12-17 | Dot | Corrected the product and repository name to Musedot in 1.4.1. No binding or permissions changes.
+
+- 2026-12-17 | Dot | 1.4.2 binds on page load using the remembered pair. An embedded-frame and cold-tab regression confirms recovery before the first 30-second tick; new installs and unsaved settings still do not auto-select or send.

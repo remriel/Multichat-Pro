@@ -22,3 +22,7 @@ The comparison UI uses styles from [Manho/Panelize](https://github.com/Manho/Pan
 
 ## 1.4.1: Musedot
 The extension and the existing private repository now use the Musedot name. The 30-second binding recovery is unchanged.
+
+## 1.4.2: Bind on page load
+- Successfully bound destinations are remembered locally across workspace reloads and browser restarts. Opening the workspace checks the saved pair immediately and retries briefly while the pages and composers load.
+- After startup, the existing 30-second check handles lost bindings. With no saved pair, pick and bind both chats once. An update in the same extension registration keeps the saved pair.
