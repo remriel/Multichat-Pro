@@ -31,13 +31,14 @@ $("dot").value = agentDotUrl || "";
 // never blocks the main panels.
 let panel4Provider = ["chatgpt", "Muse", "dot", "news"].includes(savedP4Provider) ? savedP4Provider : "chatgpt";
 let panel4Visible = savedP4Visible === true;
-$("panel4-toggle").checked = panel4Visible;
 $("panel4-provider").value = panel4Provider;
 $("panel4-dot").value = agentDotUrl2 || "";
 $("panel4-news").value = panel4NewsUrl || "https://news.google.com/";
 function applyPanel4Chrome() {
   const appEl = $("app");
   if (appEl?.dataset) appEl.dataset.panel4 = panel4Visible ? "on" : "off";
+  const addButton = $("panel4-add");
+  if (addButton?.setAttribute) addButton.setAttribute("aria-pressed", String(panel4Visible));
   $("panel4").hidden = panel4Provider === "dot" || panel4Provider === "news";
   $("panel4-dot").hidden = panel4Provider !== "dot";
   $("panel4-news").hidden = panel4Provider !== "news";
@@ -45,9 +46,11 @@ function applyPanel4Chrome() {
   $("view-panel4").hidden = panel4Provider === "news";
 }
 applyPanel4Chrome();
-$("panel4-toggle").addEventListener("change", () => {
+// The plus button beside the ChatGPT layout button expands or
+// collapses the fourth panel.
+$("panel4-add").addEventListener("click", () => {
   void runAction(async () => {
-    panel4Visible = $("panel4-toggle").checked;
+    panel4Visible = !panel4Visible;
     await chrome.storage.local.set({panel4Visible});
     applyPanel4Chrome();
     if (!panel4Visible) {
