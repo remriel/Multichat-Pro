@@ -60,7 +60,35 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
         let currentG = null;
         if (/^\/c\/[A-Za-z0-9-]+$/.test(new URL(location.href).pathname))
           currentG = {url: location.href, title: document.title || "ChatGPT conversation"};
-        return {chats: [...seenG].map(([url, title]) => ({url, title})).slice(0, 60), current: currentG};
+        // The seven most recent conversations come from ChatGPT's own
+        // conversations endpoint, so they load even on pages whose
+        // sidebar shows no chat links (the build-environment home).
+        // The fetch is async and this operation is synchronous: kick
+        // it off in the background, stash the result on the window,
+        // and let the workspace ask again a moment later (dbPending).
+        let dbPending = false;
+        const stashG = globalThis.__musedotGptRecent;
+        if (typeof fetch === "function") {
+          if (!stashG || Date.now() - stashG.at > 30000) {
+            dbPending = !stashG;
+            try {
+              Promise.resolve()
+                .then(() => fetch("/api/auth/session"))
+                .then(r => r.json())
+                .then(session => fetch("/backend-api/conversations?offset=0&limit=7&order=updated", {headers: {Authorization: "Bearer " + session.accessToken}}))
+                .then(r => r.json())
+                .then(data => {
+                  const items = (data?.items ?? []).filter(c => c?.id).slice(0, 7)
+                    .map(c => ({url: "https://chatgpt.com/c/" + c.id, title: String(c.title || "").trim() || "ChatGPT conversation"}));
+                  if (items.length) globalThis.__musedotGptRecent = {at: Date.now(), items};
+                })
+                .catch(() => {});
+            } catch {}
+          }
+        }
+        if (stashG?.items)
+          for (const item of stashG.items) if (!seenG.has(item.url)) seenG.set(item.url, item.title);
+        return {chats: [...seenG].map(([url, title]) => ({url, title})).slice(0, 60), current: currentG, dbPending};
       }
       const seen = new Map();
       for (const a of document.querySelectorAll('a[href^="/conversation/"], a[href^="/chat/"]')) {
