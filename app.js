@@ -38,7 +38,11 @@ function applyPanel4Chrome() {
   const appEl = $("app");
   if (appEl?.dataset) appEl.dataset.panel4 = panel4Visible ? "on" : "off";
   const addButton = $("panel4-add");
-  if (addButton?.setAttribute) addButton.setAttribute("aria-pressed", String(panel4Visible));
+  if (addButton?.setAttribute) {
+    addButton.setAttribute("aria-pressed", String(panel4Visible));
+    addButton.title = panel4Visible ? "Hide the fourth panel" : "Show the fourth panel";
+  }
+  $("panel4-add-icon").textContent = panel4Visible ? "close" : "add";
   $("panel4").hidden = panel4Provider === "dot" || panel4Provider === "news";
   $("panel4-dot").hidden = panel4Provider !== "dot";
   $("panel4-news").hidden = panel4Provider !== "news";
@@ -46,21 +50,26 @@ function applyPanel4Chrome() {
   $("view-panel4").hidden = panel4Provider === "news";
 }
 applyPanel4Chrome();
-// The plus button beside the ChatGPT layout button expands or
-// collapses the fourth panel.
+async function setPanel4Visible(next) {
+  panel4Visible = next;
+  await chrome.storage.local.set({panel4Visible});
+  applyPanel4Chrome();
+  if (!panel4Visible) {
+    bound = bound.filter(route => route.name !== "Panel4");
+    $("panel4-frame").removeAttribute("src");
+    show("Panel4", "");
+    return;
+  }
+  await bindFrames();
+}
+// The plus button beside the ChatGPT layout button expands the fourth
+// panel; while the panel is open the same button reads as a close
+// control, and the panel header carries its own close button too.
 $("panel4-add").addEventListener("click", () => {
-  void runAction(async () => {
-    panel4Visible = !panel4Visible;
-    await chrome.storage.local.set({panel4Visible});
-    applyPanel4Chrome();
-    if (!panel4Visible) {
-      bound = bound.filter(route => route.name !== "Panel4");
-      $("panel4-frame").removeAttribute("src");
-      show("Panel4", "");
-      return;
-    }
-    await bindFrames();
-  });
+  void runAction(async () => { await setPanel4Visible(!panel4Visible); });
+});
+$("panel4-close").addEventListener("click", () => {
+  void runAction(async () => { await setPanel4Visible(false); });
 });
 $("panel4-provider").addEventListener("change", () => {
   void runAction(async () => {

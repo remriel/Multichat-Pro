@@ -16,7 +16,7 @@
       <button type="button" data-layout="muse" aria-pressed="false">Muse</button>
       <button type="button" data-layout="exrem" aria-pressed="false">Dot</button>
       <button type="button" data-layout="chatgpt" aria-pressed="false">ChatGPT</button>
-      <button type="button" id="panel4-add" aria-pressed="false" title="Show or hide the fourth panel" aria-label="Show or hide the fourth panel"><span class="material-symbols-outlined" aria-hidden="true">add</span></button>
+      <button type="button" id="panel4-add" aria-pressed="false" title="Show the fourth panel" aria-label="Show or hide the fourth panel"><span class="material-symbols-outlined" id="panel4-add-icon" aria-hidden="true">add</span></button>
     </div>
     <div class="toolbar-actions">
       <label class="live-toggle"><input id="embedded" type="checkbox"> Live<span class="wide-label"> panels</span></label>
@@ -72,6 +72,7 @@
           <input type="url" id="panel4-news" aria-label="News page URL" placeholder="News page URL" hidden>
           <button id="list-panel4" class="icon-btn" title="Refresh panel four" aria-label="Refresh panel four"><span class="material-symbols-outlined" aria-hidden="true">refresh</span></button>
           <button id="view-panel4" class="icon-btn" title="Show panel four" aria-label="Show panel four"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span></button>
+          <button id="panel4-close" class="icon-btn" title="Close the fourth panel" aria-label="Close the fourth panel"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
         </header>
         <output class="panel-status" id="panel4-status" aria-live="polite"></output>
         <div class="thread" id="panel4-thread" tabindex="0" aria-label="Fourth panel conversation"></div>
