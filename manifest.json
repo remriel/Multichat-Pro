@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Musedot",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Send one prompt to the Muse, Dot, and ChatGPT conversations you select.",
   "permissions": [
     "scripting",

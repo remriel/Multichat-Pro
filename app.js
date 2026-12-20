@@ -54,7 +54,7 @@ async function findMuse() {
 async function findChatgpt() {
   const current = $("chatgpt").value;
   $("chatgpt").replaceChildren(new Option("Select a ChatGPT conversation",""));
-  const tabs = (await chrome.tabs.query({url:"https://chatgpt.com/*"})).filter(tab => isChatgptChatUrl(tab.url));
+  const tabs = (await chrome.tabs.query({url:"https://chatgpt.com/*"})).filter(tab => isChatgptChatUrl(tab.url) || tab.url === "https://chatgpt.com/");
   for (const tab of tabs) {
     $("chatgpt").add(new Option(tab.title + " (tab " + tab.id + ")", tab.id));
   }
@@ -72,7 +72,7 @@ $("chatgpt").addEventListener("change", () => {
     const id = Number($("chatgpt").value);
     if (!id) return;
     const tab = await chrome.tabs.get(id);
-    if (!isChatgptChatUrl(tab.url)) throw Error("Select a ChatGPT conversation tab");
+    if (!isChatgptChatUrl(tab.url) && tab.url !== "https://chatgpt.com/") throw Error("Select a ChatGPT conversation tab");
     await chrome.storage.local.set({rememberedChatgpt:{id:tab.id, url:tab.url, title:tab.title}});
     await bindFrames();
   });
@@ -146,7 +146,7 @@ async function bind(savedMuse = null, savedChatgpt = null) {
   let gptTab = null;
   if ($("chatgpt").value) {
     gptTab = await chrome.tabs.get(Number($("chatgpt").value));
-    if (!isChatgptChatUrl(gptTab.url)) throw Error("Select a ChatGPT conversation tab");
+    if (!isChatgptChatUrl(gptTab.url) && gptTab.url !== "https://chatgpt.com/") throw Error("Select a ChatGPT conversation tab");
     if (savedChatgpt && gptTab.url !== savedChatgpt.url) throw Error("Saved ChatGPT route changed.");
     tabs.push(["ChatGPT", gptTab]);
   }
@@ -187,7 +187,9 @@ async function bindFrames() {
   }
   const dot = exactDotUrl();
   const definitions = [["Muse",muse.href],["Exrem",dot]];
-  if (isChatgptChatUrl(savedGpt?.url)) definitions.push(["ChatGPT", new URL(savedGpt.url).href]);
+  // The ChatGPT panel binds on its own: the saved conversation when one
+  // is saved, otherwise ChatGPT home (a new chat) with no pick needed.
+  definitions.push(["ChatGPT", isChatgptChatUrl(savedGpt?.url) ? new URL(savedGpt.url).href : "https://chatgpt.com/"]);
   const gptTabs = await findChatgpt();
   if (savedGpt?.url) {
     const match = gptTabs.find(tab => tab.url === savedGpt.url);
@@ -221,19 +223,41 @@ async function bindFrames() {
   const sameUrl = (a,b) => typeof a === "string" && a.replace(/\/$/,"") === b.replace(/\/$/,"");
   const routes = [];
   for (const [name,url] of definitions) {
-    const matches = frames.filter(frame=>frame.parentFrameId===0 && sameUrl(frame.url,url) && !frame.errorOccurred);
+    // With no saved conversation the ChatGPT frame may sit at home or at
+    // a /c/ URL (a prompt sent from home lands in a new conversation).
+    const matches = frames.filter(frame=>frame.parentFrameId===0 && !frame.errorOccurred &&
+      (sameUrl(frame.url,url) || (name==="ChatGPT" && url==="https://chatgpt.com/" && (frame.url.replace(/\/$/,"")==="https://chatgpt.com" || isChatgptChatUrl(frame.url)))));
     if (matches.length!==1) {
       show(name,"Waiting for the exact live chat.");
       continue;
     }
     routes.push({name,url:matches[0].url,id:tab.id,documentId:matches[0].documentId,expectedTitle:name==="Muse" ? realMuseTitle(saved) : null,token:crypto.randomUUID()});
   }
-  // The Muse and Dot pair is required. A saved ChatGPT chat joins when
-  // its frame is ready and never blocks the pair.
+  // The Muse and Dot pair is required. The ChatGPT route joins when its
+  // frame is ready and never blocks the pair.
   if (routes.filter(route=>route.name!=="ChatGPT").length!==2) return;
+  const gptRoute = routes.find(route=>route.name==="ChatGPT");
+  const pairStable = ["Muse","Exrem"].every(name => {
+    const current = bound.find(route=>route.name===name);
+    const next = routes.find(route=>route.name===name);
+    return current && next && current.documentId === next.documentId;
+  });
+  if (pairStable) {
+    // The pair is already bound to these frames. Only the ChatGPT route
+    // can be new; bind it alone instead of rebinding the pair.
+    if (!gptRoute || bound.some(route=>route.name==="ChatGPT")) return;
+    if (await all([gptRoute],"bind")) {
+      if (isChatgptChatUrl(gptRoute.url)) await chrome.storage.local.set({rememberedChatgpt:{url:gptRoute.url}});
+      bound=[...bound, gptRoute];
+      settingsDirty=false;
+      pendingFrameBind=null;
+    }
+    return;
+  }
   if (await all(routes,"bind")) {
     const rememberedMuse = {url:muse.href, ...(saved?.id ? {id:saved.id} : {}), ...(realMuseTitle(saved) ? {title:realMuseTitle(saved)} : {})};
-    await chrome.storage.local.set({agentDotUrl:dot, rememberedMuse});
+    await chrome.storage.local.set({agentDotUrl:dot, rememberedMuse,
+      ...(gptRoute && isChatgptChatUrl(gptRoute.url) ? {rememberedChatgpt:{url:gptRoute.url}} : {})});
     bound=routes;
     settingsDirty=false;
     pendingFrameBind=null;
@@ -282,9 +306,15 @@ async function detectAndBind() {
   reopened.delete(selected.url);
   // Restore the saved ChatGPT chat the same way: reopen it if needed and
   // preselect its tab. It joins the bind only when its exact tab is here.
+  // With nothing saved, auto-select an open ChatGPT tab: a conversation
+  // first, then the ChatGPT home tab. No pick is needed from the user.
   const gptTabs = await findChatgpt();
   const {rememberedChatgpt: savedGpt} = await chrome.storage.local.get("rememberedChatgpt");
   let gptReady = null;
+  if (!isChatgptChatUrl(savedGpt?.url)) {
+    const auto = gptTabs.find(tab => isChatgptChatUrl(tab.url)) ?? gptTabs.find(tab => tab.url === "https://chatgpt.com/");
+    if (auto) $("chatgpt").value = String(auto.id);
+  }
   if (isChatgptChatUrl(savedGpt?.url)) {
     const matching = gptTabs.filter(tab => tab.url === savedGpt.url);
     const gptSelected = matching.find(tab => tab.id === savedGpt.id) ?? (matching.length === 1 ? matching[0] : null);
@@ -368,7 +398,7 @@ async function checkBindings() {
     const {agentDotUrl:savedDot, rememberedMuse:savedMuse, rememberedChatgpt:savedGpt} = await chrome.storage.local.get(["agentDotUrl","rememberedMuse","rememberedChatgpt"]);
     if (!savedMuse?.url || !savedDot || savedDot !== $("dot").value.trim()) return;
     if (busy || settingsDirty) return;
-    const chatgptPending = isChatgptChatUrl(savedGpt?.url) && !bound.some(route => route.name === "ChatGPT");
+    const chatgptPending = $("embedded").checked && !bound.some(route => route.name === "ChatGPT");
     const snapshot = [...bound];
     if (snapshot.length >= 2) {
       const results = await Promise.allSettled(snapshot.map(route => step(route,"health")));
@@ -401,17 +431,17 @@ const STARTUP_RETRY_MS = 500;
 const STARTUP_SLOW_MS = 3000;
 const STARTUP_FAST_ATTEMPTS = 40;
 const STARTUP_MAX_ATTEMPTS = 240;
-const bindingComplete = savedGptUrl =>
+const bindingComplete = () =>
   bound.some(route => route.name === "Muse") && bound.some(route => route.name === "Exrem") &&
-  (!isChatgptChatUrl(savedGptUrl) || bound.some(route => route.name === "ChatGPT"));
+  (!$("embedded").checked || bound.some(route => route.name === "ChatGPT"));
 async function bindOnPageLoad(attempts = STARTUP_MAX_ATTEMPTS, elapsed = 0) {
   const saved = await chrome.storage.local.get(["rememberedMuse","rememberedChatgpt"]);
-  if (settingsDirty || bindingComplete(saved.rememberedChatgpt?.url)) return;
+  if (settingsDirty || bindingComplete()) return;
   // No auto-select for a first-use install with an empty or incomplete pair.
   if (!$("dot").value.trim()) return;
   if (!saved.rememberedMuse?.url) return;
   await checkBindings();
-  if (settingsDirty || bindingComplete(saved.rememberedChatgpt?.url) || attempts <= 1) return;
+  if (settingsDirty || bindingComplete() || attempts <= 1) return;
   const delay = elapsed < STARTUP_FAST_ATTEMPTS ? STARTUP_RETRY_MS : STARTUP_SLOW_MS;
   setTimeout(() => { void bindOnPageLoad(attempts - 1, elapsed + 1).catch(reportStartupError); }, delay);
 }

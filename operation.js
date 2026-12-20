@@ -9,7 +9,8 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
     if (dot && (url.origin !== "https://chatgpt.com" || !/^\/dots\/[A-Za-z0-9~_-]+$/.test(url.pathname) || !/^(?:Exrem|Dot)$/i.test(document.title))) throw Error("Dot identity changed");
     // A regular ChatGPT chat is identified by its /c/ URL alone. Titles
     // drift as a conversation loads or is renamed, so no title is required.
-    if (gpt && (url.origin !== "https://chatgpt.com" || !/^\/c\/[A-Za-z0-9-]+$/.test(url.pathname))) throw Error("ChatGPT identity changed");
+    // The ChatGPT home page (a new chat) is also a valid destination.
+    if (gpt && (url.origin !== "https://chatgpt.com" || !/^(\/c\/[A-Za-z0-9-]+|\/)$/.test(url.pathname))) throw Error("ChatGPT identity changed");
     if (!chat && (url.origin !== "https://muse.ai" || (expectedTitle && document.title !== expectedTitle))) throw Error("Muse identity changed");
     if (phase === "health") {
       const binding = globalThis.panelizeAgentBinding;
