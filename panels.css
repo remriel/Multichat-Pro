@@ -10,6 +10,7 @@
   --muted: #c3b7cc;
   --muse: #ff9bc8;
   --exrem: #cbb2ff;
+  --chatgpt: #6fe3b4;
   --lime: #d9f46b;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -23,7 +24,7 @@ button { cursor: pointer; background: transparent; }
 button:disabled { cursor: default; opacity: .53; }
 button:enabled:hover { background: #392e45; }
 :focus-visible { outline: 2px solid var(--lime); outline-offset: -2px; }
-button, #muse, #dot, #prompt { border: 1px solid var(--rule); border-radius: 5px; }
+button, #muse, #dot, #chatgpt, #prompt { border: 1px solid var(--rule); border-radius: 5px; }
 button { min-block-size: 30px; padding: 3px 8px; white-space: nowrap; }
 .icon-btn { display: grid; place-items: center; padding: 0; inline-size: 30px; flex: 0 0 30px; }
 .material-symbols-outlined { font-family: "Material Symbols Outlined"; font-size: 18px; line-height: 1; font-weight: normal; font-style: normal; white-space: nowrap; font-feature-settings: "liga"; }
@@ -38,14 +39,15 @@ button { min-block-size: 30px; padding: 3px 8px; white-space: nowrap; }
 .live-toggle { display: flex; align-items: center; white-space: nowrap; cursor: pointer; min-block-size: 30px; }
 .live-toggle input { margin: 0 4px 0 2px; accent-color: var(--lime); }
 #main-content { min-inline-size: 0; min-block-size: 0; }
-#panel-grid { block-size: 100%; display: grid; gap: 1px; grid-template: minmax(0,1fr) / repeat(2,minmax(0,1fr)); background: var(--rule); }
+#panel-grid { block-size: 100%; display: grid; gap: 1px; grid-template: minmax(0,1fr) / repeat(3,minmax(0,1fr)); background: var(--rule); }
 #app:not([data-panel="both"]) #panel-grid { grid-template-columns: minmax(0,1fr); }
 .panel-item { min-inline-size: 0; min-block-size: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--paper); --provider: var(--muse); }
 .panel-item[data-provider="exrem"] { --provider: var(--exrem); }
+.panel-item[data-provider="chatgpt"] { --provider: var(--chatgpt); }
 .panel-header { min-inline-size: 0; display: flex; align-items: center; gap: 5px; padding: 3px 5px; border-bottom: 1px solid var(--rule); background: var(--bar); }
 .panel-provider-name { font: 700 13px/1 system-ui, sans-serif; margin: 0 2px; color: var(--provider); white-space: nowrap; }
-#muse, #dot, #prompt { background: var(--field); padding: 4px 6px; }
-#muse, #dot { min-block-size: 30px; flex: 1 1 0; }
+#muse, #dot, #chatgpt, #prompt { background: var(--field); padding: 4px 6px; }
+#muse, #dot, #chatgpt { min-block-size: 30px; flex: 1 1 0; }
 ::placeholder { color: var(--muted); }
 .panel-status, #workspace { display: block; background: var(--bar); color: var(--muted); padding: 2px 6px; font-size: 12px; overflow-wrap: anywhere; max-block-size: 4.6em; overflow: auto; }
 .panel-status:empty, #workspace:empty { display: none; }

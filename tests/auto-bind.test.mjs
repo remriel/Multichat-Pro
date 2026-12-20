@@ -7,15 +7,17 @@ const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
 const boot=new AsyncFunction('chrome','document','Option','setInterval','setTimeout','crypto',
  app.replace('import {operate} from "./operation.js";','const operate=()=>{};')+
  '\nreturn { checkBindings, bound:()=>bound, busy:v=>{busy=v} };');
-const muse='https://muse.ai/conversation/saved',dot='https://chatgpt.com/dots/example-room';
-async function setup({embed=false,configured=true,coldTabs=false,museTabTitle='Muse Saved',savedTitle='Muse Saved',framesOpt=null}={}){
- const store=configured?{agentDotUrl:dot,rememberedMuse:{id:20,url:muse,...(savedTitle?{title:savedTitle}:{})},embeddedPanels:embed}:{embeddedPanels:embed};
+const muse='https://muse.ai/conversation/saved',dot='https://chatgpt.com/dots/example-room',gpt='https://chatgpt.com/c/abc-123';
+async function setup({embed=false,configured=true,coldTabs=false,museTabTitle='Muse Saved',savedTitle='Muse Saved',framesOpt=null,gptChat=false}={}){
+ const store=configured?{agentDotUrl:dot,rememberedMuse:{id:20,url:muse,...(savedTitle?{title:savedTitle}:{})},embeddedPanels:embed,...(gptChat?{rememberedChatgpt:{id:40,url:gpt,title:'ChatGPT Saved'}}:{})}:{embeddedPanels:embed};
  let tabs=[{id:20,url:muse,title:museTabTitle},{id:30,url:dot,title:'Exrem'}];
- let frames=framesOpt??[{parentFrameId:0,documentId:'m1',url:muse},{parentFrameId:0,documentId:'d1',url:dot}];
+ if(gptChat) tabs.push({id:40,url:gpt,title:'ChatGPT Saved'});
+ let frames=framesOpt??[{parentFrameId:0,documentId:'m1',url:muse},{parentFrameId:0,documentId:'d1',url:dot},...(gptChat?[{parentFrameId:0,documentId:'g1',url:gpt}]:[])];
  if(coldTabs) tabs=[];
  const calls=[],nodes={},startup=[];
  const el=id=>nodes[id]??=( {value:'',textContent:'',children:[],disabled:false,
   add(x){this.children.push(x)},replaceChildren(...x){this.children=x;this.value=''},
+  addEventListener(){},
   removeAttribute(){delete this.src},getAttribute(){return this.src??null;}});
  let timer, healthy=true;
  const doc={activeElement:null,getElementById:el,querySelectorAll:()=>[]};
@@ -54,7 +56,17 @@ const placeholder=await setup({embed:true,savedTitle:'Muse'});await placeholder.
 assert.equal(placeholder.calls.find(c=>c[0]==='script'&&c[1]==='bind'&&c[2]===muse)[4],null);
 const slow=await setup({embed:true,framesOpt:[]});for(let i=0;i<45;i++)await slow.pump();assert.equal(count(slow,'bind'),0);
 slow.frames([{parentFrameId:0,documentId:'m1',url:muse},{parentFrameId:0,documentId:'d1',url:dot}]);await slow.pump();assert.equal(count(slow,'bind'),2);assert.equal(slow.a.bound().length,2);
-for (const x of [tab,duplicate,embed,fresh,cold,stale,drift,noTitle,placeholder,slow]) assert(!x.calls.some(c=>c[0]==='script'&&['prepare','verify','send'].includes(c[1])));
+const tabGpt=await setup({gptChat:true});assert.equal(tabGpt.a.bound().length,3);assert.equal(count(tabGpt,'bind'),3);
+await tabGpt.timer();assert.equal(count(tabGpt,'bind'),3);
+const embedGpt=await setup({embed:true,gptChat:true});await embedGpt.pump();assert.equal(count(embedGpt,'bind'),3);assert.equal(embedGpt.a.bound().length,3);
+const embedGptLate=await setup({embed:true,gptChat:true,framesOpt:[{parentFrameId:0,documentId:'m1',url:muse},{parentFrameId:0,documentId:'d1',url:dot}]});
+await embedGptLate.pump();assert.equal(count(embedGptLate,'bind'),2);assert.equal(embedGptLate.a.bound().length,2);
+embedGptLate.frames([{parentFrameId:0,documentId:'m1',url:muse},{parentFrameId:0,documentId:'d1',url:dot},{parentFrameId:0,documentId:'g1',url:gpt}]);
+await embedGptLate.timer();assert.equal(count(embedGptLate,'bind'),5);assert.equal(embedGptLate.a.bound().length,3);
+const tabNoGptTab=await setup({gptChat:true,coldTabs:true});assert.equal(tabNoGptTab.a.bound().length,0);
+tabNoGptTab.tabs([{id:20,url:muse,title:'Muse Saved'},{id:30,url:dot,title:'Exrem'}]);
+await tabNoGptTab.pump();assert.equal(tabNoGptTab.a.bound().length,2);
+for (const x of [tab,duplicate,embed,fresh,cold,stale,drift,noTitle,placeholder,slow,tabGpt,embedGpt,embedGptLate,tabNoGptTab]) assert(!x.calls.some(c=>c[0]==='script'&&['prepare','verify','send'].includes(c[1])));
 const operate=new Function(operation.replace('export function operate','function operate')+'\nreturn operate')();
 globalThis.location={href:dot};
 const fixture={checkVisibility:()=>true,getBoundingClientRect:()=>({width:50})};
@@ -66,4 +78,10 @@ document.querySelectorAll=()=>[{...fixture}];
 assert.equal(operate('Exrem',dot,'health','token','').healthy,false);
 location.href='https://chatgpt.com/dots/other';
 assert.equal(operate('Exrem',dot,'health','token','').error,'Destination changed');
-console.log('Passed: launch-time frames and restored tabs, persisted and unsaved settings, cadence, healthy no-op, tab/frame recovery, busy and unsaved guards, ambiguity, new profile, no sends, replaced editor, wrong route, title drift, missing saved title, placeholder frame title, slow frames past the fast startup window.');
+globalThis.location={href:gpt};
+globalThis.document={title:'My Saved Chat',querySelectorAll:()=>[fixture]};
+assert.equal(operate('ChatGPT',gpt,'bind','gtoken',''),'Bound');
+assert.equal(operate('ChatGPT',gpt,'health','gtoken','').healthy,true);
+globalThis.location={href:dot};
+assert.equal(operate('ChatGPT',dot,'health','gtoken','').error,'ChatGPT identity changed');
+console.log('Passed: launch-time frames and restored tabs, persisted and unsaved settings, cadence, healthy no-op, tab/frame recovery, busy and unsaved guards, ambiguity, new profile, no sends, replaced editor, wrong route, title drift, missing saved title, placeholder frame title, slow frames past the fast startup window, ChatGPT tab bind, ChatGPT frame bind, ChatGPT late frame join, ChatGPT identity.');
