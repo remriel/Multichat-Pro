@@ -61,7 +61,48 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
         const head = (document.body?.innerText || "").split("\n").map(line => line.trim()).find(Boolean);
         current = {url: location.href, title: head || "Muse side chat"};
       }
-      return {chats: [...seen].map(([url, title]) => ({url, title})).slice(0, 60), current};
+      // The Muse app caches its own side-chat list in IndexedDB
+      // (hatch-chat-cache, store side-chat-lists): every session with its
+      // id and title. IndexedDB reads are async and this operation is
+      // synchronous, so a read is kicked off in the background and its
+      // result is stashed on the window; the workspace asks again a
+      // moment later and picks the stash up. dbPending tells it to retry.
+      let dbPending = false;
+      const stash = globalThis.__musedotDbChats;
+      if (name === "Muse" && typeof indexedDB !== "undefined") {
+        if (!stash || Date.now() - stash.at > 30000) {
+          dbPending = !stash;
+          try {
+            const request = indexedDB.open("hatch-chat-cache");
+            request.onsuccess = () => {
+              try {
+                const db = request.result;
+                if (![...db.objectStoreNames].includes("side-chat-lists")) { db.close(); return; }
+                const get = db.transaction("side-chat-lists", "readonly").objectStore("side-chat-lists").getAll();
+                get.onsuccess = () => {
+                  try {
+                    const records = get.result || [];
+                    let sessions = [];
+                    for (const record of records)
+                      if (Array.isArray(record?.sessions) && record.sessions.length > sessions.length) sessions = record.sessions;
+                    const items = sessions
+                      .filter(s => s && s.is_thread === true && s.archived !== true && typeof s.session_id === "string")
+                      .sort((a, b) => Number(b.updated_at || 0) - Number(a.updated_at || 0))
+                      .slice(0, 80)
+                      .map(s => ({url: "https://muse.ai/thread/" + s.session_id, title: String(s.title || "").trim() || "Muse side chat"}));
+                    globalThis.__musedotDbChats = {at: Date.now(), items};
+                  } catch {}
+                  db.close();
+                };
+                get.onerror = () => db.close();
+              } catch {}
+            };
+          } catch {}
+        }
+      }
+      if (name === "Muse" && stash?.items)
+        for (const item of stash.items) if (!seen.has(item.url)) seen.set(item.url, item.title);
+      return {chats: [...seen].map(([url, title]) => ({url, title})).slice(0, 80), current, dbPending};
     }
     const visible = e => e.checkVisibility() && e.getBoundingClientRect().width > 0;
     const editors = editorCandidates().filter(visible);
