@@ -154,6 +154,7 @@ async function recordMuseHistory(entry) {
     await chrome.storage.local.set({museChatHistory: next});
   } catch {}
 }
+let museDbRetryArmed = true;
 async function populateMuseSelect(selectEl, savedKey, routeName) {
   if (!$("embedded").checked) return;
   try {
@@ -171,6 +172,13 @@ async function populateMuseSelect(selectEl, savedKey, routeName) {
         for (const chat of result?.chats ?? []) {
           if (chat?.url && !byUrl.has(chat.url)) byUrl.set(chat.url, chat.title || chat.url);
         }
+        // The in-page side-chat cache read is async: when this ask
+        // started it, ask once more shortly after so the full list
+        // lands in the dropdown.
+        if (result?.dbPending && museDbRetryArmed) {
+          museDbRetryArmed = false;
+          setTimeout(() => { void populateMuseSelect(selectEl, savedKey, routeName); }, 900);
+        } else if (result && !result.dbPending) museDbRetryArmed = true;
         if (result?.current?.url) {
           if (!byUrl.has(result.current.url)) byUrl.set(result.current.url, result.current.title || result.current.url);
           void recordMuseHistory(result.current);
