@@ -40,6 +40,21 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
         : [document.querySelector('[role="log"][data-hatch-chat-column]')?.innerText ?? ""];
       return {text: lines.join("\n\n").trim().slice(-24000)};
     }
+    if (phase === "list") {
+      // The Muse panel dropdown is filled from the conversation links in
+      // the bound Muse page sidebar (his Muse chats and side chats).
+      const binding = globalThis.panelizeAgentBinding;
+      if (!binding || binding.signal.aborted || globalThis.panelizeBoundToken !== token || binding.title !== document.title)
+        throw Error("Conversation changed. Bind conversations again.");
+      const seen = new Map();
+      for (const a of document.querySelectorAll('a[href^="/conversation/"], a[href^="/chat/"]')) {
+        const u = new URL(a.getAttribute("href"), location.href);
+        if (u.origin !== "https://muse.ai" || !/^\/(conversation|chat)\//.test(u.pathname)) continue;
+        const t = (a.innerText || "").trim().replace(/\s+/g, " ");
+        if (t && !seen.has(u.href)) seen.set(u.href, t);
+      }
+      return {chats: [...seen].map(([url, title]) => ({url, title})).slice(0, 60)};
+    }
     const visible = e => e.checkVisibility() && e.getBoundingClientRect().width > 0;
     const editors = editorCandidates().filter(visible);
     if (editors.length !== 1) throw Error("Unique visible composer required");

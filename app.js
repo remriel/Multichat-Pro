@@ -62,13 +62,77 @@ async function runAction(fn) {
 }
 async function findMuse() {
   reset();
-  $("muse").replaceChildren(new Option("Select an open tab",""));
+  $("muse").replaceChildren(new Option("Choose a Muse conversation",""));
   const tabs = await chrome.tabs.query({url:"https://muse.ai/*"});
   for (const tab of tabs) {
     $("muse").add(new Option(tab.title + " (tab " + tab.id + ")", tab.id));
   }
   return tabs;
 }
+// In live-panel mode the Muse dropdown lists conversations, not tabs:
+// open Muse tabs plus the chats in the bound Muse page sidebar (his
+// Muse chats and side chats). Picking one loads it into the panel and
+// saves it, like the ChatGPT dropdown. It was empty before because
+// nothing ever filled it in this mode.
+async function populateMuseDropdown() {
+  if (!$("embedded").checked) return;
+  try {
+    const {rememberedMuse: saved} = await chrome.storage.local.get("rememberedMuse");
+    const byUrl = new Map();
+    const tabs = await chrome.tabs.query({url:"https://muse.ai/*"});
+    for (const tab of tabs) {
+      if (tab.url && tab.url !== "https://muse.ai/" && !byUrl.has(tab.url)) byUrl.set(tab.url, tab.title || tab.url);
+    }
+    const route = bound.find(r => r.name === "Muse");
+    if (route) {
+      try {
+        const chats = await step(route, "list");
+        for (const chat of chats ?? []) {
+          if (chat?.url && !byUrl.has(chat.url)) byUrl.set(chat.url, chat.title || chat.url);
+        }
+      } catch {}
+    }
+    if (saved?.url && saved.url !== "https://muse.ai/" && !byUrl.has(saved.url)) {
+      byUrl.set(saved.url, realMuseTitle(saved) ?? "Saved Muse conversation");
+    }
+    const current = $("muse").value;
+    $("muse").replaceChildren(new Option("Choose a Muse conversation",""));
+    for (const [url, title] of byUrl) $("muse").add(new Option(title, url));
+    const wanted = current && byUrl.has(current) ? current : saved?.url;
+    if (wanted && byUrl.has(wanted)) $("muse").value = wanted;
+  } catch {}
+}
+$("muse").addEventListener("change", () => {
+  if (!$("embedded").checked) return;
+  void runAction(async () => {
+    const url = $("muse").value;
+    if (!url) return;
+    const title = $("muse").selectedOptions?.[0]?.textContent ?? "";
+    await chrome.storage.local.set({rememberedMuse:{url, ...(title && title !== "Muse" ? {title} : {})}});
+    await bindFrames();
+  });
+});
+// The ChatGPT panel remembers the last conversation it showed. When Gev
+// opens a different chat inside the panel, the frame navigates without
+// any bind; sync the saved chat from the live frame so the next open
+// reloads the conversation he was actually on.
+async function syncChatgptMemory() {
+  if (!$("embedded").checked) return;
+  try {
+    const tab = await chrome.tabs.getCurrent();
+    if (!tab?.id) return;
+    const frames = await chrome.webNavigation.getAllFrames({tabId: tab.id});
+    const frame = frames.find(f => f.parentFrameId === 0 && isChatgptChatUrl(f.url) && !f.errorOccurred);
+    if (!frame) return;
+    const {rememberedChatgpt: saved} = await chrome.storage.local.get("rememberedChatgpt");
+    if (saved?.url !== frame.url) {
+      await chrome.storage.local.set({rememberedChatgpt:{url: frame.url}});
+    }
+  } catch {}
+}
+chrome.webNavigation?.onCommitted?.addListener(details => {
+  if (details.tabId && isChatgptChatUrl(details.url)) void syncChatgptMemory();
+});
 async function findChatgpt() {
   const current = $("chatgpt").value;
   $("chatgpt").replaceChildren(new Option("Select a ChatGPT conversation",""));
@@ -122,6 +186,7 @@ async function step(route,phase,prompt="",replaceDraft=false) {
   if(!frame?.result) throw Error(frame?.error?.message || "Destination check failed");
   route.documentId=frame.documentId;
   if (phase === "snapshot") return frame.result.text;
+  if (phase === "list") return frame.result.chats;
   if (phase === "health") return frame.result.healthy === true;
   if (frame.result.conflict) {
     show(route.name,"Draft will be replaced by Send All");
@@ -261,6 +326,7 @@ async function bindFrames() {
     return current && next && current.documentId === next.documentId;
   });
   if (pairStable) {
+    void populateMuseDropdown();
     // The pair is already bound to these frames. Only the ChatGPT route
     // can be new; bind it alone instead of rebinding the pair.
     if (!gptRoute || bound.some(route=>route.name==="ChatGPT")) return;
@@ -279,6 +345,7 @@ async function bindFrames() {
     bound=routes;
     settingsDirty=false;
     pendingFrameBind=null;
+    void populateMuseDropdown();
   }
 }
 
@@ -417,6 +484,7 @@ async function checkBindings() {
     if (!savedMuse?.url || !savedDot || savedDot !== $("dot").value.trim()) return;
     if (busy || settingsDirty) return;
     const chatgptPending = $("embedded").checked && !bound.some(route => route.name === "ChatGPT");
+    await syncChatgptMemory();
     const snapshot = [...bound];
     if (snapshot.length >= 2) {
       const results = await Promise.allSettled(snapshot.map(route => step(route,"health")));

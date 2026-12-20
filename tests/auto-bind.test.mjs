@@ -87,4 +87,9 @@ assert.equal(operate('ChatGPT',dot,'health','gtoken','').error,'ChatGPT identity
 globalThis.location={href:'https://chatgpt.com/'};
 assert.equal(operate('ChatGPT','https://chatgpt.com/','bind','htoken',''),'Bound');
 assert.equal(operate('ChatGPT','https://chatgpt.com/','health','htoken','').healthy,true);
-console.log('Passed: launch-time frames and restored tabs, persisted and unsaved settings, cadence, healthy no-op, tab/frame recovery, busy and unsaved guards, ambiguity, new profile, no sends, replaced editor, wrong route, title drift, missing saved title, placeholder frame title, slow frames past the fast startup window, ChatGPT tab bind, ChatGPT frame bind, ChatGPT late frame join, ChatGPT identity, ChatGPT home auto-bind.');
+const anchor=(href,text)=>({getAttribute:()=>href,innerText:text});
+globalThis.location={href:muse};
+globalThis.document={title:'List Page',querySelectorAll:(sel)=>sel.includes('/conversation/')?[anchor('/conversation/aaa','Side Chat One'),anchor('https://muse.ai/conversation/aaa','Side Chat One'),anchor('/conversation/bbb','  Second   Chat '),anchor('/conversation/ccc','')]:[fixture]};
+assert.equal(operate('Muse',muse,'bind','ltoken',''),'Bound');
+assert.deepEqual(operate('Muse',muse,'list','ltoken','').chats,[{url:'https://muse.ai/conversation/aaa',title:'Side Chat One'},{url:'https://muse.ai/conversation/bbb',title:'Second Chat'}]);
+console.log('Passed: launch-time frames and restored tabs, persisted and unsaved settings, cadence, healthy no-op, tab/frame recovery, busy and unsaved guards, ambiguity, new profile, no sends, replaced editor, wrong route, title drift, missing saved title, placeholder frame title, slow frames past the fast startup window, ChatGPT tab bind, ChatGPT frame bind, ChatGPT late frame join, ChatGPT identity, ChatGPT home auto-bind, Muse conversation list for the dropdown.');
