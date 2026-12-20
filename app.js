@@ -146,13 +146,19 @@ async function findMuse() {
 // Muse chats and side chats). Picking one loads it into the panel and
 // saves it, like the ChatGPT dropdown. It was empty before because
 // nothing ever filled it in this mode.
-async function recordMuseHistory(entry) {
+async function recordHistory(key, entry) {
   if (!entry?.url) return;
   try {
-    const {museChatHistory: history = []} = await chrome.storage.local.get("museChatHistory");
-    const next = [entry, ...history.filter(item => item.url !== entry.url)].slice(0, 30);
-    await chrome.storage.local.set({museChatHistory: next});
+    const stored = await chrome.storage.local.get(key);
+    const history = stored[key] ?? [];
+    const existing = history.find(item => item.url === entry.url);
+    const title = entry.title && entry.title !== "ChatGPT conversation" && entry.title !== "Muse side chat" ? entry.title : existing?.title ?? entry.title;
+    const next = [{url: entry.url, title}, ...history.filter(item => item.url !== entry.url)].slice(0, 30);
+    await chrome.storage.local.set({[key]: next});
   } catch {}
+}
+async function recordMuseHistory(entry) {
+  await recordHistory("museChatHistory", entry);
 }
 let museDbRetryArmed = true;
 async function populateMuseSelect(selectEl, savedKey, routeName) {
@@ -202,18 +208,16 @@ async function populateMuseSelect(selectEl, savedKey, routeName) {
 async function populateMuseDropdown() {
   await populateMuseSelect($("muse"), "rememberedMuse", "Muse");
 }
+function refreshPanelDropdowns() {
+  void populateMuseDropdown();
+  void populateChatgptDropdown();
+  void populatePanel4Select();
+}
 async function populatePanel4Select() {
   if (!panel4Visible || !$("embedded").checked) return;
   try {
     if (panel4Provider === "chatgpt") {
-      const current = $("panel4").value;
-      $("panel4").replaceChildren(new Option("Select a ChatGPT conversation",""));
-      const tabs = (await chrome.tabs.query({url:"https://chatgpt.com/*"})).filter(tab => isChatgptChatUrl(tab.url) || tab.url === "https://chatgpt.com/");
-      for (const tab of tabs) $("panel4").add(new Option(tab.title + " (tab " + tab.id + ")", tab.id));
-      const {rememberedChatgpt2: saved4} = await chrome.storage.local.get("rememberedChatgpt2");
-      const match = saved4?.url ? tabs.find(tab => tab.url === saved4.url) : null;
-      if (match) $("panel4").value = String(match.id);
-      else if (current && tabs.some(tab => String(tab.id) === current)) $("panel4").value = current;
+      await populateChatgptSelect($("panel4"), "rememberedChatgpt2", "chatgptChatHistory2", "Panel4");
     } else if (panel4Provider === "Muse") {
       await populateMuseSelect($("panel4"), "rememberedClaude2", "Panel4");
     }
@@ -223,11 +227,12 @@ $("panel4").addEventListener("change", () => {
   if (!$("embedded").checked) return;
   void runAction(async () => {
     if (panel4Provider === "chatgpt") {
-      const id = Number($("panel4").value);
-      if (!id) return;
-      const tab = await chrome.tabs.get(id);
-      if (!isChatgptChatUrl(tab.url) && tab.url !== "https://chatgpt.com/") throw Error("Select a ChatGPT conversation tab");
-      await chrome.storage.local.set({rememberedChatgpt2:{id:tab.id, url:tab.url, title:tab.title}});
+      const url = $("panel4").value;
+      if (!url) return;
+      if (!isChatgptChatUrl(url) && url !== "https://chatgpt.com/") throw Error("Select a ChatGPT conversation");
+      const title = $("panel4").selectedOptions?.[0]?.textContent ?? "";
+      await chrome.storage.local.set({rememberedChatgpt2:{url, ...(title && title !== "ChatGPT" ? {title} : {})}});
+      void recordHistory("chatgptChatHistory2", {url, title: title || "ChatGPT conversation"});
       await bindFrames();
     } else if (panel4Provider === "Muse") {
       const url = $("panel4").value;
@@ -261,7 +266,7 @@ async function frameForRoute(route) {
   const frames = await chrome.webNavigation.getAllFrames({tabId: tab.id});
   return frames.find(f => f.documentId === route.documentId && !f.errorOccurred) ?? null;
 }
-async function syncRouteChatgpt(route, key) {
+async function syncRouteChatgpt(route, key, historyKey) {
   if (!$("embedded").checked || !route) return;
   try {
     const frame = await frameForRoute(route);
@@ -270,11 +275,16 @@ async function syncRouteChatgpt(route, key) {
     if (saved?.url !== frame.url) {
       await chrome.storage.local.set({[key]: {url: frame.url}});
     }
+    // Every conversation opened inside the panel lands in the panel
+    // dropdown history, so it stays selectable later even after its
+    // tab closes. The title starts as a placeholder; the dropdown
+    // refresh replaces it with the real conversation title.
+    void recordHistory(historyKey, {url: frame.url, title: "ChatGPT conversation"});
   } catch {}
 }
 async function syncChatgptMemory() {
-  await syncRouteChatgpt(bound.find(route => route.name === "ChatGPT"), "rememberedChatgpt");
-  await syncRouteChatgpt(bound.find(route => route.name === "Panel4" && route.slot === "gpt2"), "rememberedChatgpt2");
+  await syncRouteChatgpt(bound.find(route => route.name === "ChatGPT"), "rememberedChatgpt", "chatgptChatHistory");
+  await syncRouteChatgpt(bound.find(route => route.name === "Panel4" && route.slot === "gpt2"), "rememberedChatgpt2", "chatgptChatHistory2");
 }
 chrome.webNavigation?.onCommitted?.addListener(details => {
   if (details.tabId && isChatgptChatUrl(details.url)) void syncChatgptMemory();
@@ -311,7 +321,56 @@ async function syncMuseMemory() {
   await syncRouteClaude(bound.find(route => route.name === "Muse"), "rememberedMuse", "primary");
   await syncRouteClaude(bound.find(route => route.name === "Panel4" && route.slot === "claude2"), "rememberedClaude2", "panel4");
 }
+// In live-panel mode the ChatGPT dropdown lists conversations by URL:
+// the panel history (every conversation ever opened in the panel), the
+// bound page sidebar chats, the chat the panel is on, open ChatGPT
+// tabs, and the saved chat. Picking one loads it into the panel and
+// saves it, like the Muse dropdown.
+async function populateChatgptSelect(selectEl, savedKey, historyKey, routeName) {
+  if (!$("embedded").checked) return;
+  try {
+    const stored = await chrome.storage.local.get([savedKey, historyKey]);
+    const saved = stored[savedKey];
+    const history = stored[historyKey] ?? [];
+    const byUrl = new Map();
+    for (const item of history) {
+      if (item?.url && !byUrl.has(item.url)) byUrl.set(item.url, item.title || item.url);
+    }
+    const route = bound.find(r => r.name === routeName);
+    if (route) {
+      try {
+        const result = await step(route, "list");
+        for (const chat of result?.chats ?? []) {
+          if (chat?.url && !byUrl.has(chat.url)) byUrl.set(chat.url, chat.title || chat.url);
+        }
+        if (result?.current?.url) {
+          if (!byUrl.has(result.current.url)) byUrl.set(result.current.url, result.current.title || result.current.url);
+          void recordHistory(historyKey, result.current);
+        }
+      } catch {}
+    }
+    const tabs = (await chrome.tabs.query({url:"https://chatgpt.com/*"})).filter(tab => isChatgptChatUrl(tab.url) || tab.url === "https://chatgpt.com/");
+    for (const tab of tabs) {
+      if (tab.url && tab.url !== "https://chatgpt.com/" && !byUrl.has(tab.url)) byUrl.set(tab.url, tab.title || tab.url);
+    }
+    if (saved?.url && saved.url !== "https://chatgpt.com/" && !byUrl.has(saved.url)) {
+      byUrl.set(saved.url, saved.title && saved.title !== "ChatGPT" ? saved.title : "Saved ChatGPT conversation");
+    }
+    const current = selectEl.value;
+    selectEl.replaceChildren(new Option("Choose a ChatGPT conversation",""));
+    for (const [url, title] of byUrl) selectEl.add(new Option(title, url));
+    const wanted = current && byUrl.has(current) ? current : saved?.url;
+    if (wanted && byUrl.has(wanted)) selectEl.value = wanted;
+  } catch {}
+}
+async function populateChatgptDropdown() {
+  await populateChatgptSelect($("chatgpt"), "rememberedChatgpt", "chatgptChatHistory", "ChatGPT");
+}
 async function findChatgpt() {
+  if ($("embedded").checked) {
+    await populateChatgptDropdown();
+    return [];
+  }
   const current = $("chatgpt").value;
   $("chatgpt").replaceChildren(new Option("Select a ChatGPT conversation",""));
   const tabs = (await chrome.tabs.query({url:"https://chatgpt.com/*"})).filter(tab => isChatgptChatUrl(tab.url) || tab.url === "https://chatgpt.com/");
@@ -329,11 +388,12 @@ $("chatgpt").addEventListener("change", () => {
     return;
   }
   void runAction(async () => {
-    const id = Number($("chatgpt").value);
-    if (!id) return;
-    const tab = await chrome.tabs.get(id);
-    if (!isChatgptChatUrl(tab.url) && tab.url !== "https://chatgpt.com/") throw Error("Select a ChatGPT conversation tab");
-    await chrome.storage.local.set({rememberedChatgpt:{id:tab.id, url:tab.url, title:tab.title}});
+    const url = $("chatgpt").value;
+    if (!url) return;
+    if (!isChatgptChatUrl(url) && url !== "https://chatgpt.com/") throw Error("Select a ChatGPT conversation");
+    const title = $("chatgpt").selectedOptions?.[0]?.textContent ?? "";
+    await chrome.storage.local.set({rememberedChatgpt:{url, ...(title && title !== "ChatGPT" ? {title} : {})}});
+    void recordHistory("chatgptChatHistory", {url, title: title || "ChatGPT conversation"});
     await bindFrames();
   });
 });
@@ -600,7 +660,7 @@ async function bindFrames() {
     return current && next && current.documentId === next.documentId;
   });
   if (pairStable) {
-    void populateMuseDropdown();
+    refreshPanelDropdowns();
     void populatePanel4Select();
     // The pair is already bound to these frames. Only the optional
     // routes can be new; bind each alone instead of rebinding the pair.
@@ -629,7 +689,7 @@ async function bindFrames() {
     bound=routes;
     settingsDirty=false;
     pendingFrameBind=null;
-    void populateMuseDropdown();
+    refreshPanelDropdowns();
     void populatePanel4Select();
   }
 }
@@ -778,7 +838,7 @@ async function checkBindings() {
       if (busy || settingsDirty || snapshot.some((route,i) => bound[i] !== route)) return;
       if (results.every(result => result.status === "fulfilled" && result.value === true)) {
         if (!chatgptPending) {
-          void populateMuseDropdown();
+          refreshPanelDropdowns();
           await refreshPanels();
           return;
         }
