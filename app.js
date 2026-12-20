@@ -161,6 +161,7 @@ async function recordMuseHistory(entry) {
   await recordHistory("museChatHistory", entry);
 }
 let museDbRetryArmed = true;
+let gptDbRetryArmed = true;
 async function populateMuseSelect(selectEl, savedKey, routeName) {
   if (!$("embedded").checked) return;
   try {
@@ -347,6 +348,13 @@ async function populateChatgptSelect(selectEl, savedKey, historyKey, routeName) 
           if (!byUrl.has(result.current.url)) byUrl.set(result.current.url, result.current.title || result.current.url);
           void recordHistory(historyKey, result.current);
         }
+        // The recent-conversations fetch is async: when this ask
+        // started it, ask once more shortly after so the seven most
+        // recent chats land in the dropdown.
+        if (result?.dbPending && gptDbRetryArmed) {
+          gptDbRetryArmed = false;
+          setTimeout(() => { void populateChatgptSelect(selectEl, savedKey, historyKey, routeName); }, 900);
+        } else if (result && !result.dbPending) gptDbRetryArmed = true;
       } catch {}
     }
     const tabs = (await chrome.tabs.query({url:"https://chatgpt.com/*"})).filter(tab => isChatgptChatUrl(tab.url) || tab.url === "https://chatgpt.com/");
