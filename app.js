@@ -537,11 +537,15 @@ async function bindFrames() {
     const pool = frames.filter(frame=>frame.parentFrameId===0 && !frame.errorOccurred && !claimed.has(frame.documentId));
     const exact = pool.filter(frame=>sameUrl(frame.url,def.url));
     if (exact.length===1) return exact[0];
-    if (exact.length>1) return null;
+    // Two panels can hold the same ChatGPT address at once (two home
+    // frames, or the same conversation twice): each panel has its own
+    // iframe document, so a home-ok definition takes the first
+    // unclaimed match instead of stalling on the ambiguity. Strict
+    // definitions (Muse, Dot) still refuse duplicates.
+    if (exact.length>1) return def.homeOk ? exact[0] : null;
     if (def.homeOk && def.url==="https://chatgpt.com/") {
       const homes = pool.filter(frame=>frame.url.replace(/\/$/,"")==="https://chatgpt.com");
-      if (homes.length===1) return homes[0];
-      if (homes.length>1) return null;
+      if (homes.length>=1) return homes[0];
       const chats = pool.filter(frame=>isChatgptChatUrl(frame.url));
       if (chats.length===1) return chats[0];
     }
