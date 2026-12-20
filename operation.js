@@ -2,13 +2,18 @@
 export function operate(name, path, phase, token, prompt, replaceDraft = false, expectedTitle = null) {
   try {
     const dot = name === "Exrem";
+    const gpt = name === "ChatGPT";
+    const chat = dot || gpt;
     if (location.href !== path) throw Error("Destination changed");
     const url = new URL(path);
     if (dot && (url.origin !== "https://chatgpt.com" || !/^\/dots\/[A-Za-z0-9~_-]+$/.test(url.pathname) || !/^(?:Exrem|Dot)$/i.test(document.title))) throw Error("Dot identity changed");
-    if (!dot && (url.origin !== "https://muse.ai" || (expectedTitle && document.title !== expectedTitle))) throw Error("Muse identity changed");
+    // A regular ChatGPT chat is identified by its /c/ URL alone. Titles
+    // drift as a conversation loads or is renamed, so no title is required.
+    if (gpt && (url.origin !== "https://chatgpt.com" || !/^\/c\/[A-Za-z0-9-]+$/.test(url.pathname))) throw Error("ChatGPT identity changed");
+    if (!chat && (url.origin !== "https://muse.ai" || (expectedTitle && document.title !== expectedTitle))) throw Error("Muse identity changed");
     if (phase === "health") {
       const binding = globalThis.panelizeAgentBinding;
-      const selector = dot ? '[contenteditable=true][aria-label="Message"]' : 'textarea[aria-label="Message"]';
+      const selector = gpt ? '#prompt-textarea[contenteditable=true], [contenteditable=true][aria-label="Message"]' : dot ? '[contenteditable=true][aria-label="Message"]' : 'textarea[aria-label="Message"]';
       const candidates = [...document.querySelectorAll(selector)].filter(node => node.checkVisibility() && node.getBoundingClientRect().width > 0);
       const editor = globalThis.panelizeBoundEditor;
       return {healthy: binding?.signal.aborted === false && binding.title === document.title &&
@@ -20,15 +25,17 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
         throw Error("Conversation changed. Bind conversations again.");
       const lines = dot
         ? [...document.querySelectorAll("article[data-message-id] .message-content")].slice(-30).map(node => node.innerText)
+        : gpt
+        ? [...document.querySelectorAll("article[data-message-id]")].slice(-30).map(node => node.innerText)
         : [document.querySelector('[role="log"][data-hatch-chat-column]')?.innerText ?? ""];
       return {text: lines.join("\n\n").trim().slice(-24000)};
     }
     const visible = e => e.checkVisibility() && e.getBoundingClientRect().width > 0;
-    const selector = dot ? '[contenteditable=true][aria-label="Message"]' : 'textarea[aria-label="Message"]';
+    const selector = gpt ? '#prompt-textarea[contenteditable=true], [contenteditable=true][aria-label="Message"]' : dot ? '[contenteditable=true][aria-label="Message"]' : 'textarea[aria-label="Message"]';
     const editors = [...document.querySelectorAll(selector)].filter(visible);
     if (editors.length !== 1) throw Error("Unique visible composer required");
     const editor = editors[0];
-    const value = () => dot ? editor.innerText.trim() : editor.value.trim();
+    const value = () => chat ? editor.innerText.trim() : editor.value.trim();
     if (phase === "bind") {
       globalThis.panelizeAgentBinding?.abort();
       const binding = new AbortController();
@@ -55,10 +62,10 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
     if (bound?.token !== token || bound.editor !== editor) throw Error("Composer changed");
     if (phase === "prepare") {
       if (!replaceDraft && value() === prompt.trim()) return "Matching draft retained";
-      if (!replaceDraft && value() !== bound.draft) throw Error("Draft changed. Check both destinations again.");
+      if (!replaceDraft && value() !== bound.draft) throw Error("Draft changed. Check the destinations again.");
       if (value() && !replaceDraft) throw Error("Composer contains a different draft");
       editor.focus();
-      if (dot) {
+      if (chat) {
         if (value()) {
           const range = document.createRange();
           range.selectNodeContents(editor);
@@ -78,7 +85,7 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
       visible(button) && /^(send|send message)$/i.test((button.ariaLabel || button.title || button.innerText || "").trim()));
     let scope = editor;
     let buttons = [];
-    for (let depth = 0; depth < (dot ? 7 : 5) && scope; depth++, scope = scope.parentElement) {
+    for (let depth = 0; depth < (chat ? 7 : 5) && scope; depth++, scope = scope.parentElement) {
       buttons = sendButtons(scope);
       if (buttons.length) break;
     }

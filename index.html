@@ -12,9 +12,10 @@
   <header id="toolbar">
     <span class="app-title">Musedot</span>
     <div class="panel-picker" role="group" aria-label="Chat layout">
-      <button type="button" data-layout="both" aria-pressed="true">Both</button>
+      <button type="button" data-layout="both" aria-pressed="true">All</button>
       <button type="button" data-layout="muse" aria-pressed="false">Muse</button>
       <button type="button" data-layout="exrem" aria-pressed="false">Dot</button>
+      <button type="button" data-layout="chatgpt" aria-pressed="false">ChatGPT</button>
     </div>
     <div class="toolbar-actions">
       <label class="live-toggle"><input id="embedded" type="checkbox"> Live<span class="wide-label"> panels</span></label>
@@ -45,16 +46,27 @@
         <div class="thread" id="exrem-thread" tabindex="0" aria-label="Dot conversation"></div>
         <iframe id="exrem-frame" class="live-frame" title="Dot live chat" hidden></iframe>
       </section>
+      <section class="panel-item" data-provider="chatgpt" aria-label="ChatGPT">
+        <header class="panel-header">
+          <h2 class="panel-provider-name">ChatGPT</h2>
+          <select id="chatgpt" aria-label="ChatGPT conversation"><option value="">Select a ChatGPT conversation</option></select>
+          <button id="list-chatgpt" class="icon-btn" title="Refresh open ChatGPT tabs" aria-label="Refresh open ChatGPT tabs"><span class="material-symbols-outlined" aria-hidden="true">refresh</span></button>
+          <button id="view-chatgpt" class="icon-btn" title="Show selected ChatGPT tab" aria-label="Show selected ChatGPT tab"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span></button>
+        </header>
+        <output class="panel-status" id="chatgpt-status" aria-live="polite"></output>
+        <div class="thread" id="chatgpt-thread" tabindex="0" aria-label="ChatGPT conversation"></div>
+        <iframe id="chatgpt-frame" class="live-frame" title="ChatGPT live chat" hidden></iframe>
+      </section>
     </div>
   </main>
   <footer id="input-bar">
     <output id="workspace" role="status"></output>
     <div class="composer">
-      <textarea id="prompt" aria-label="Shared prompt" placeholder="Message both chats…" rows="1"></textarea>
+      <textarea id="prompt" aria-label="Shared prompt" placeholder="Message all chats…" rows="1"></textarea>
       <div class="input-actions">
         <button id="bind">Bind</button>
         <button id="dry" disabled>Dry run</button>
-        <button id="send" disabled aria-label="Send to both chats" title="Send to both chats"><span class="material-symbols-outlined" aria-hidden="true">send</span><span class="wide-label">Send both</span></button>
+        <button id="send" disabled aria-label="Send to all chats" title="Send to all chats"><span class="material-symbols-outlined" aria-hidden="true">send</span><span class="wide-label">Send all</span></button>
       </div>
     </div>
   </footer>
