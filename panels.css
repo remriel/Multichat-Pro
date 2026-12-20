@@ -45,6 +45,8 @@ button { min-block-size: 30px; padding: 3px 8px; white-space: nowrap; }
 .panel-item[data-provider="exrem"] { --provider: var(--exrem); }
 .panel-item[data-provider="chatgpt"] { --provider: var(--chatgpt); }
 .panel-item[data-provider="panel4"] { --provider: var(--chatgpt); }
+.panel-picker #panel4-add { display: grid; place-items: center; }
+.panel-picker #panel4-add .material-symbols-outlined { font-size: 18px; }
 #app:not([data-panel4="on"]) .panel-item[data-provider="panel4"] { display: none; }
 #app[data-panel4="on"][data-panel="both"] #panel-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .panel-header { min-inline-size: 0; display: flex; align-items: center; gap: 5px; padding: 3px 5px; border-bottom: 1px solid var(--rule); background: var(--bar); }
