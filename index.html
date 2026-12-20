@@ -19,6 +19,7 @@
     </div>
     <div class="toolbar-actions">
       <label class="live-toggle"><input id="embedded" type="checkbox"> Live<span class="wide-label"> panels</span></label>
+      <label class="live-toggle"><input id="panel4-toggle" type="checkbox"> Fourth<span class="wide-label"> panel</span></label>
       <button id="tile" class="icon-btn" disabled title="Open original chats side by side" aria-label="Open original chats side by side"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span></button>
       <button id="full-screen" class="icon-btn" type="button" title="Enter full screen" aria-label="Enter full screen"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
     </div>
@@ -56,6 +57,25 @@
         <output class="panel-status" id="chatgpt-status" aria-live="polite"></output>
         <div class="thread" id="chatgpt-thread" tabindex="0" aria-label="ChatGPT conversation"></div>
         <iframe id="chatgpt-frame" class="live-frame" title="ChatGPT live chat" hidden></iframe>
+      </section>
+      <section class="panel-item" data-provider="panel4" aria-label="Fourth panel">
+        <header class="panel-header">
+          <h2 class="panel-provider-name">Panel 4</h2>
+          <select id="panel4-provider" aria-label="Fourth panel type">
+            <option value="chatgpt">ChatGPT</option>
+            <option value="Muse">Muse</option>
+            <option value="dot">Dot</option>
+            <option value="news">News</option>
+          </select>
+          <select id="panel4" aria-label="Fourth panel conversation"><option value="">Select a conversation</option></select>
+          <input type="url" id="panel4-dot" aria-label="Exact Dot URL for panel four" placeholder="Paste the exact Dot URL" hidden>
+          <input type="url" id="panel4-news" aria-label="News page URL" placeholder="News page URL" hidden>
+          <button id="list-panel4" class="icon-btn" title="Refresh panel four" aria-label="Refresh panel four"><span class="material-symbols-outlined" aria-hidden="true">refresh</span></button>
+          <button id="view-panel4" class="icon-btn" title="Show panel four" aria-label="Show panel four"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span></button>
+        </header>
+        <output class="panel-status" id="panel4-status" aria-live="polite"></output>
+        <div class="thread" id="panel4-thread" tabindex="0" aria-label="Fourth panel conversation"></div>
+        <iframe id="panel4-frame" class="live-frame" title="Fourth panel live view" hidden></iframe>
       </section>
     </div>
   </main>
