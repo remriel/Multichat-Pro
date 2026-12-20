@@ -486,7 +486,11 @@ async function bindFrames() {
   }
   const dot = exactDotUrl();
   const definitions = [
-    {name:"Muse", url:muse.href, operateName:"Muse", expectedTitle:realMuseTitle(saved)},
+    // No expectedTitle for Muse: the saved title is the chat name (a
+    // dropdown label), while the Muse page title is always the app
+    // title ("Chat — Riel", with a shifting unread-count prefix). The
+    // saved URL is the only identity; a title check can never pass.
+    {name:"Muse", url:muse.href, operateName:"Muse", expectedTitle:null},
     {name:"Exrem", url:dot, operateName:"Exrem"}
   ];
   // The ChatGPT panel binds on its own: the saved conversation when one
@@ -501,7 +505,7 @@ async function bindFrames() {
     } else if (panel4Provider === "Muse") {
       let claude2 = "https://muse.ai/";
       try { const parsed = new URL(savedClaude2?.url ?? claude2); if (parsed.origin === "https://muse.ai") claude2 = parsed.href; } catch {}
-      definitions.push({name:"Panel4", url:claude2, operateName:"Muse", expectedTitle:realMuseTitle(savedClaude2), slot:"claude2"});
+      definitions.push({name:"Panel4", url:claude2, operateName:"Muse", expectedTitle:null, slot:"claude2"});
     } else if (panel4Provider === "dot") {
       const url2 = $("panel4-dot").value.trim();
       if (/^https:\/\/chatgpt\.com\/dots\/[A-Za-z0-9~_-]+$/.test(url2)) {
