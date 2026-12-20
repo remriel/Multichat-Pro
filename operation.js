@@ -46,6 +46,22 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
       const binding = globalThis.panelizeAgentBinding;
       if (!binding || binding.signal.aborted || globalThis.panelizeBoundToken !== token || binding.title !== document.title)
         throw Error("Conversation changed. Bind conversations again.");
+      if (name === "ChatGPT") {
+        // The ChatGPT dropdown is filled from the conversation links in
+        // the bound page sidebar, plus the chat this page is on. A
+        // ChatGPT page title is the conversation title.
+        const seenG = new Map();
+        for (const a of document.querySelectorAll('a[href^="/c/"]')) {
+          const u = new URL(a.getAttribute("href"), location.href);
+          if (u.origin !== "https://chatgpt.com" || !/^\/c\/[A-Za-z0-9-]+$/.test(u.pathname)) continue;
+          const t = (a.innerText || "").trim().replace(/\s+/g, " ");
+          if (t && !seenG.has(u.href)) seenG.set(u.href, t);
+        }
+        let currentG = null;
+        if (/^\/c\/[A-Za-z0-9-]+$/.test(new URL(location.href).pathname))
+          currentG = {url: location.href, title: document.title || "ChatGPT conversation"};
+        return {chats: [...seenG].map(([url, title]) => ({url, title})).slice(0, 60), current: currentG};
+      }
       const seen = new Map();
       for (const a of document.querySelectorAll('a[href^="/conversation/"], a[href^="/chat/"]')) {
         const u = new URL(a.getAttribute("href"), location.href);
