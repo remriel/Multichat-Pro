@@ -25,6 +25,24 @@ const realMuseTitle = saved => {
 const {agentDotUrl, embeddedPanels} = await chrome.storage.local.get(["agentDotUrl", "embeddedPanels"]);
 $("embedded").checked = embeddedPanels !== false;
 $("dot").value = agentDotUrl || "";
+// Self-update: page code is read from disk on every open, but the loaded
+// extension (manifest, injected scripts, service worker) refreshes only
+// on an extension reload. Browsers do not reload an unpacked extension
+// when its files change on disk; Edge kept serving the old build after a
+// file update, so panels bound with stale code. The installer drops
+// update.json beside the package; when its version differs from the
+// loaded manifest, reload once so everything runs the files on disk.
+let reloading = false;
+try {
+  const target = await (await fetch("update.json", {cache:"no-store"})).json();
+  if (target?.version && target.version !== chrome.runtime.getManifest().version &&
+      sessionStorage.getItem("musedotReloadTarget") !== target.version) {
+    sessionStorage.setItem("musedotReloadTarget", target.version);
+    reloading = true;
+    chrome.runtime.reload();
+  }
+} catch {}
+if (reloading) throw Error("Reloading the extension to apply the update on disk.");
 function action(id,fn) {
   $(id).onclick=()=>runAction(fn);
 }
