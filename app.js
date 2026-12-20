@@ -305,6 +305,34 @@ function showLivePanels(enabled) {
   }
 }
 
+// A saved ChatGPT conversation can be one ChatGPT itself cannot open
+// ("We couldn't open this chat"): its page has no composer, so the panel
+// would retry that dead chat forever. After repeated failures over two
+// minutes, drop the saved chat and fall back to ChatGPT home.
+let gptFailUrl = null;
+let gptFailCount = 0;
+let gptFailSince = 0;
+async function noteChatgptOutcome(savedGpt) {
+  if (!isChatgptChatUrl(savedGpt?.url)) return;
+  if (bound.some(route => route.name === "ChatGPT" && route.url === savedGpt.url)) {
+    gptFailUrl = null;
+    gptFailCount = 0;
+    return;
+  }
+  if (gptFailUrl !== savedGpt.url) {
+    gptFailUrl = savedGpt.url;
+    gptFailCount = 0;
+    gptFailSince = Date.now();
+  }
+  gptFailCount += 1;
+  if (gptFailCount >= 5 && Date.now() - gptFailSince >= 120000) {
+    await chrome.storage.local.remove("rememberedChatgpt");
+    gptFailUrl = null;
+    gptFailCount = 0;
+    show("ChatGPT", "Saved chat would not open. Switched to a new chat.");
+  }
+}
+
 async function bindFrames() {
   showLivePanels(true);
   const {rememberedMuse: saved, rememberedChatgpt: savedGpt} = await chrome.storage.local.get(["rememberedMuse","rememberedChatgpt"]);
@@ -366,6 +394,7 @@ async function bindFrames() {
   // frame is ready and never blocks the pair.
   if (routes.filter(route=>route.name!=="ChatGPT").length!==2) return;
   const gptRoute = routes.find(route=>route.name==="ChatGPT");
+  void noteChatgptOutcome(savedGpt);
   const pairStable = ["Muse","Exrem"].every(name => {
     const current = bound.find(route=>route.name===name);
     const next = routes.find(route=>route.name===name);
@@ -538,6 +567,7 @@ async function checkBindings() {
       if (busy || settingsDirty || snapshot.some((route,i) => bound[i] !== route)) return;
       if (results.every(result => result.status === "fulfilled" && result.value === true)) {
         if (!chatgptPending) {
+          void populateMuseDropdown();
           await refreshPanels();
           return;
         }
