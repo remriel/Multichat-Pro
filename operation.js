@@ -53,7 +53,15 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
         const t = (a.innerText || "").trim().replace(/\s+/g, " ");
         if (t && !seen.has(u.href)) seen.set(u.href, t);
       }
-      return {chats: [...seen].map(([url, title]) => ({url, title})).slice(0, 60)};
+      // Muse side chats live at /thread/<id> and are reached through the
+      // app chat switcher, not links. Report the chat this page is on so
+      // the workspace can name it in the dropdown and remember it.
+      let current = null;
+      if (/^\/thread\/[A-Za-z0-9-]+$/.test(new URL(location.href).pathname)) {
+        const head = (document.body?.innerText || "").split("\n").map(line => line.trim()).find(Boolean);
+        current = {url: location.href, title: head || "Muse side chat"};
+      }
+      return {chats: [...seen].map(([url, title]) => ({url, title})).slice(0, 60), current};
     }
     const visible = e => e.checkVisibility() && e.getBoundingClientRect().width > 0;
     const editors = editorCandidates().filter(visible);

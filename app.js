@@ -74,23 +74,38 @@ async function findMuse() {
 // Muse chats and side chats). Picking one loads it into the panel and
 // saves it, like the ChatGPT dropdown. It was empty before because
 // nothing ever filled it in this mode.
+async function recordMuseHistory(entry) {
+  if (!entry?.url) return;
+  try {
+    const {museChatHistory: history = []} = await chrome.storage.local.get("museChatHistory");
+    const next = [entry, ...history.filter(item => item.url !== entry.url)].slice(0, 30);
+    await chrome.storage.local.set({museChatHistory: next});
+  } catch {}
+}
 async function populateMuseDropdown() {
   if (!$("embedded").checked) return;
   try {
-    const {rememberedMuse: saved} = await chrome.storage.local.get("rememberedMuse");
+    const {rememberedMuse: saved, museChatHistory: history = []} = await chrome.storage.local.get(["rememberedMuse","museChatHistory"]);
     const byUrl = new Map();
-    const tabs = await chrome.tabs.query({url:"https://muse.ai/*"});
-    for (const tab of tabs) {
-      if (tab.url && tab.url !== "https://muse.ai/" && !byUrl.has(tab.url)) byUrl.set(tab.url, tab.title || tab.url);
+    for (const item of history) {
+      if (item?.url && !byUrl.has(item.url)) byUrl.set(item.url, item.title || item.url);
     }
     const route = bound.find(r => r.name === "Muse");
     if (route) {
       try {
-        const chats = await step(route, "list");
-        for (const chat of chats ?? []) {
+        const result = await step(route, "list");
+        for (const chat of result?.chats ?? []) {
           if (chat?.url && !byUrl.has(chat.url)) byUrl.set(chat.url, chat.title || chat.url);
         }
+        if (result?.current?.url) {
+          if (!byUrl.has(result.current.url)) byUrl.set(result.current.url, result.current.title || result.current.url);
+          void recordMuseHistory(result.current);
+        }
       } catch {}
+    }
+    const tabs = await chrome.tabs.query({url:"https://muse.ai/*"});
+    for (const tab of tabs) {
+      if (tab.url && tab.url !== "https://muse.ai/" && !byUrl.has(tab.url)) byUrl.set(tab.url, tab.title || tab.url);
     }
     if (saved?.url && saved.url !== "https://muse.ai/" && !byUrl.has(saved.url)) {
       byUrl.set(saved.url, realMuseTitle(saved) ?? "Saved Muse conversation");
@@ -133,6 +148,37 @@ async function syncChatgptMemory() {
 chrome.webNavigation?.onCommitted?.addListener(details => {
   if (details.tabId && isChatgptChatUrl(details.url)) void syncChatgptMemory();
 });
+// The Muse panel remembers its last chat the same way. Muse side
+// chats live at muse.ai/thread/<id> and the main chat at muse.ai/; he
+// switches through the app chat switcher inside the panel. A frame URL
+// is saved only after two sightings, so a passing redirect at load
+// never overwrites the saved chat.
+let museUrlCandidate = null;
+const isMuseChatUrl = url => {
+  try {
+    const parsed = new URL(url ?? "");
+    return parsed.origin === "https://muse.ai" && (parsed.pathname === "/" || /^\/thread\/[A-Za-z0-9-]+$/.test(parsed.pathname));
+  } catch { return false; }
+};
+async function syncMuseMemory() {
+  if (!$("embedded").checked) return;
+  try {
+    const tab = await chrome.tabs.getCurrent();
+    if (!tab?.id) return;
+    const frames = await chrome.webNavigation.getAllFrames({tabId: tab.id});
+    const frame = frames.find(f => f.parentFrameId === 0 && isMuseChatUrl(f.url) && !f.errorOccurred);
+    if (!frame) return;
+    if (museUrlCandidate !== frame.url) {
+      museUrlCandidate = frame.url;
+      return;
+    }
+    const {rememberedMuse: saved} = await chrome.storage.local.get("rememberedMuse");
+    if (saved?.url === frame.url) return;
+    await chrome.storage.local.set({rememberedMuse:{url: frame.url}});
+    const isThread = frame.url.includes("/thread/");
+    void recordMuseHistory({url: frame.url, title: isThread ? "Muse side chat" : "Main chat"});
+  } catch {}
+}
 async function findChatgpt() {
   const current = $("chatgpt").value;
   $("chatgpt").replaceChildren(new Option("Select a ChatGPT conversation",""));
@@ -186,7 +232,7 @@ async function step(route,phase,prompt="",replaceDraft=false) {
   if(!frame?.result) throw Error(frame?.error?.message || "Destination check failed");
   route.documentId=frame.documentId;
   if (phase === "snapshot") return frame.result.text;
-  if (phase === "list") return frame.result.chats;
+  if (phase === "list") return frame.result;
   if (phase === "health") return frame.result.healthy === true;
   if (frame.result.conflict) {
     show(route.name,"Draft will be replaced by Send All");
@@ -485,6 +531,7 @@ async function checkBindings() {
     if (busy || settingsDirty) return;
     const chatgptPending = $("embedded").checked && !bound.some(route => route.name === "ChatGPT");
     await syncChatgptMemory();
+    await syncMuseMemory();
     const snapshot = [...bound];
     if (snapshot.length >= 2) {
       const results = await Promise.allSettled(snapshot.map(route => step(route,"health")));
