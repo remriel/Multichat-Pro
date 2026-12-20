@@ -12,10 +12,19 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
     // The ChatGPT home page (a new chat) is also a valid destination.
     if (gpt && (url.origin !== "https://chatgpt.com" || !/^(\/c\/[A-Za-z0-9-]+|\/)$/.test(url.pathname))) throw Error("ChatGPT identity changed");
     if (!chat && (url.origin !== "https://muse.ai" || (expectedTitle && document.title !== expectedTitle))) throw Error("Muse identity changed");
+    // ChatGPT pages vary: a conversation uses #prompt-textarea, while the
+    // home page of a build environment uses a differently labeled editor.
+    // Prefer #prompt-textarea; otherwise take all contenteditable editors.
+    const editorCandidates = () => {
+      if (gpt) {
+        const preferred = [...document.querySelectorAll('#prompt-textarea[contenteditable=true]')];
+        return preferred.length ? preferred : [...document.querySelectorAll('[contenteditable=true]')];
+      }
+      return [...document.querySelectorAll(dot ? '[contenteditable=true][aria-label="Message"]' : 'textarea[aria-label="Message"]')];
+    };
     if (phase === "health") {
       const binding = globalThis.panelizeAgentBinding;
-      const selector = gpt ? '#prompt-textarea[contenteditable=true], [contenteditable=true][aria-label="Message"]' : dot ? '[contenteditable=true][aria-label="Message"]' : 'textarea[aria-label="Message"]';
-      const candidates = [...document.querySelectorAll(selector)].filter(node => node.checkVisibility() && node.getBoundingClientRect().width > 0);
+      const candidates = editorCandidates().filter(node => node.checkVisibility() && node.getBoundingClientRect().width > 0);
       const editor = globalThis.panelizeBoundEditor;
       return {healthy: binding?.signal.aborted === false && binding.title === document.title &&
         globalThis.panelizeBoundToken === token && candidates.length === 1 && candidates[0] === editor};
@@ -32,8 +41,7 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
       return {text: lines.join("\n\n").trim().slice(-24000)};
     }
     const visible = e => e.checkVisibility() && e.getBoundingClientRect().width > 0;
-    const selector = gpt ? '#prompt-textarea[contenteditable=true], [contenteditable=true][aria-label="Message"]' : dot ? '[contenteditable=true][aria-label="Message"]' : 'textarea[aria-label="Message"]';
-    const editors = [...document.querySelectorAll(selector)].filter(visible);
+    const editors = editorCandidates().filter(visible);
     if (editors.length !== 1) throw Error("Unique visible composer required");
     const editor = editors[0];
     const value = () => chat ? editor.innerText.trim() : editor.value.trim();
