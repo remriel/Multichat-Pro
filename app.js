@@ -71,6 +71,38 @@ $("panel4-add").addEventListener("click", () => {
 $("panel4-close").addEventListener("click", () => {
   void runAction(async () => { await setPanel4Visible(false); });
 });
+// Every main panel has a close button too (1.11.0, per Gev: "let me
+// close any panel"). layout.js owns the visual hide and the persisted
+// closed set, marking each section dataset.closed; this side owns the
+// binding: a closed panel loses its route and its frame, so the shared
+// prompt never reaches it, and bind paths skip it until it reopens.
+const PANEL_SECTIONS = {Muse: "muse", Exrem: "exrem", ChatGPT: "chatgpt"};
+function panelIsClosed(routeName) {
+  try {
+    return document.getElementById("panel-section-" + PANEL_SECTIONS[routeName])?.dataset?.closed === "true";
+  } catch { return false; }
+}
+function unbindPanel(routeName) {
+  bound = bound.filter(route => route.name !== routeName);
+  try { $(PANEL_SECTIONS[routeName] + "-frame")?.removeAttribute?.("src"); } catch {}
+  show(routeName, "");
+}
+for (const [buttonId, routeName] of [["muse-close", "Muse"], ["exrem-close", "Exrem"], ["chatgpt-close", "ChatGPT"]]) {
+  $(buttonId)?.addEventListener?.("click", () => {
+    void runAction(async () => { unbindPanel(routeName); });
+  });
+}
+if (typeof document.addEventListener === "function") {
+  document.addEventListener("musedot-panels-changed", () => {
+    void runAction(async () => {
+      for (const routeName of Object.keys(PANEL_SECTIONS)) {
+        if (panelIsClosed(routeName)) unbindPanel(routeName);
+      }
+      if ($("embedded").checked) await bindFrames();
+      else if (!panelIsClosed("Muse") && !panelIsClosed("Exrem")) await detectAndBind();
+    });
+  });
+}
 $("panel4-provider").addEventListener("change", () => {
   void runAction(async () => {
     panel4Provider = $("panel4-provider").value;
@@ -469,13 +501,20 @@ action("open-dot", async () => {
 async function bind(savedMuse = null, savedChatgpt = null) {
   if ($("embedded").checked) return bindFrames();
   reset();
-  const url=exactDotUrl();
-  if (!$("muse").value) throw Error("Select the Muse conversation first");
-  const muse=await chrome.tabs.get(Number($("muse").value));
-  const matches=(await chrome.tabs.query({url:"https://chatgpt.com/*"})).filter(t=>t.url===url && isDotTitle(t.title));
-  if(matches.length!==1)throw Error("Exactly one matching Dot tab required");
-  if (savedMuse && muse.url !== savedMuse.url) throw Error("Saved Muse route changed.");
-  const tabs=[["Muse",muse],["Exrem",matches[0]]];
+  const museClosed = panelIsClosed("Muse");
+  const exremClosed = panelIsClosed("Exrem");
+  const url = exremClosed ? $("dot").value.trim() : exactDotUrl();
+  let muse = null;
+  if (!museClosed) {
+    if (!$("muse").value) throw Error("Select the Muse conversation first");
+    muse = await chrome.tabs.get(Number($("muse").value));
+  }
+  const matches = exremClosed ? [] : (await chrome.tabs.query({url:"https://chatgpt.com/*"})).filter(t=>t.url===url && isDotTitle(t.title));
+  if (!exremClosed && matches.length!==1) throw Error("Exactly one matching Dot tab required");
+  if (savedMuse && muse && muse.url !== savedMuse.url) throw Error("Saved Muse route changed.");
+  const tabs=[];
+  if (muse) tabs.push(["Muse",muse]);
+  if (!exremClosed) tabs.push(["Exrem",matches[0]]);
   let gptTab = null;
   if ($("chatgpt").value) {
     gptTab = await chrome.tabs.get(Number($("chatgpt").value));
@@ -486,8 +525,8 @@ async function bind(savedMuse = null, savedChatgpt = null) {
   const routes=tabs.map(([name,t])=>({name,id:t.id,url:t.url,expectedTitle:name === "ChatGPT" ? null : t.title,token:crypto.randomUUID()}));
     if (await all(routes,"bind")) {
     await chrome.storage.local.set({
-      agentDotUrl:url,
-      rememberedMuse:{id:muse.id, url:muse.url, title:muse.title},
+      ...(url ? {agentDotUrl:url} : {}),
+      ...(muse ? {rememberedMuse:{id:muse.id, url:muse.url, title:muse.title}} : {}),
       ...(gptTab ? {rememberedChatgpt:{id:gptTab.id, url:gptTab.url, title:gptTab.title}} : {})
     });
     bound=routes;
@@ -548,11 +587,14 @@ async function bindFrames() {
   const {rememberedMuse: saved, rememberedChatgpt: savedGpt, rememberedChatgpt2: savedGpt2, rememberedClaude2: savedClaude2} = await chrome.storage.local.get(["rememberedMuse","rememberedChatgpt","rememberedChatgpt2","rememberedClaude2"]);
   const muse = new URL(saved?.url ?? "https://muse.ai/");
   if (muse.origin !== "https://muse.ai") throw Error("Saved Muse URL is invalid.");
-  if (!$("dot").value.trim()) {
-    show("Exrem","Enter your exact Dot URL and click Bind.");
-    return;
+  let dot = $("dot").value.trim();
+  if (!panelIsClosed("Exrem")) {
+    if (!dot) {
+      show("Exrem","Enter your exact Dot URL and click Bind.");
+      return;
+    }
+    dot = exactDotUrl();
   }
-  const dot = exactDotUrl();
   const definitions = [
     // No expectedTitle for Muse: the saved title is the chat name (a
     // dropdown label), while the Muse page title is always the app
@@ -585,6 +627,12 @@ async function bindFrames() {
       definitions.push({name:"Panel4", url:$("panel4-news").value.trim() || "https://news.google.com/", operateName:null, news:true, slot:"news"});
     }
   }
+  // Closed main panels take no part in this bind at all.
+  for (let i = definitions.length - 1; i >= 0; i--) {
+    const name = definitions[i].name;
+    if ((name === "Muse" || name === "Exrem" || name === "ChatGPT") && panelIsClosed(name)) definitions.splice(i, 1);
+  }
+  if (!definitions.length) return;
   const gptTabs = await findChatgpt();
   if (savedGpt?.url) {
     const match = gptTabs.find(tab => tab.url === savedGpt.url);
@@ -657,12 +705,14 @@ async function bindFrames() {
     claimed.add(frame.documentId);
     routes.push({name:def.name, operateName:def.operateName, slot:def.slot ?? null, url:frame.url, id:tab.id, documentId:frame.documentId, expectedTitle:def.expectedTitle ?? null, token:crypto.randomUUID()});
   }
-  // The Muse and Dot pair is required. The ChatGPT and fourth-panel
-  // routes join when their frames are ready and never block the pair.
-  if (routes.filter(route=>route.name==="Muse" || route.name==="Exrem").length!==2) return;
+  // The Muse and Dot pair is required, minus any panel Gev closed.
+  // The ChatGPT and fourth-panel routes join when their frames are
+  // ready and never block the pair.
+  const requiredNames = definitions.filter(def=>def.name==="Muse" || def.name==="Exrem").map(def=>def.name);
+  if (!requiredNames.every(name=>routes.some(route=>route.name===name))) return;
   void noteDeadChat(savedGpt?.url, "rememberedChatgpt", "ChatGPT");
   if (panel4Visible && panel4Provider === "chatgpt") void noteDeadChat(savedGpt2?.url, "rememberedChatgpt2", "Panel4");
-  const pairStable = ["Muse","Exrem"].every(name => {
+  const pairStable = requiredNames.every(name => {
     const current = bound.find(route=>route.name===name);
     const next = routes.find(route=>route.name===name);
     return current && next && current.documentId === next.documentId;
@@ -690,7 +740,7 @@ async function bindFrames() {
   if (await all(routes,"bind")) {
     const rememberedMuse = {url:muse.href, ...(saved?.id ? {id:saved.id} : {}), ...(realMuseTitle(saved) ? {title:realMuseTitle(saved)} : {})};
     const gptRoute = routes.find(route=>route.name==="ChatGPT");
-    await chrome.storage.local.set({agentDotUrl:dot, rememberedMuse,
+    await chrome.storage.local.set({...(dot ? {agentDotUrl:dot} : {}), rememberedMuse,
       ...(gptRoute && isChatgptChatUrl(gptRoute.url) ? {rememberedChatgpt:{url:gptRoute.url}} : {})});
     const panel4Route = routes.find(route=>route.name==="Panel4");
     if (panel4Route) await saveRouteMemory(panel4Route, savedClaude2);
@@ -715,6 +765,9 @@ async function openInBackground(url) {
 
 async function detectAndBind() {
   if ($("embedded").checked) return bindFrames();
+  // A closed required panel stays closed in tab mode too; the open
+  // panels keep their existing routes instead of rebinding it.
+  if (panelIsClosed("Muse") || panelIsClosed("Exrem")) return;
   showLivePanels(false);
   await chrome.declarativeNetRequest.updateSessionRules({removeRuleIds:[100,101,102,103]});
   if (panel4Visible) show("Panel4","The fourth panel works in live panels.");
@@ -874,8 +927,8 @@ const STARTUP_SLOW_MS = 3000;
 const STARTUP_FAST_ATTEMPTS = 40;
 const STARTUP_MAX_ATTEMPTS = 240;
 const bindingComplete = () =>
-  bound.some(route => route.name === "Muse") && bound.some(route => route.name === "Exrem") &&
-  (!$("embedded").checked || bound.some(route => route.name === "ChatGPT"));
+  ["Muse", "Exrem"].filter(name => !panelIsClosed(name)).every(name => bound.some(route => route.name === name)) &&
+  (!$("embedded").checked || panelIsClosed("ChatGPT") || bound.some(route => route.name === "ChatGPT"));
 async function bindOnPageLoad(attempts = STARTUP_MAX_ATTEMPTS, elapsed = 0) {
   const saved = await chrome.storage.local.get(["rememberedMuse","rememberedChatgpt"]);
   if (settingsDirty || bindingComplete()) return;

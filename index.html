@@ -26,39 +26,42 @@
   </header>
   <main id="main-content" aria-label="Chats">
     <div id="panel-grid">
-      <section class="panel-item" data-provider="muse" aria-label="Muse">
+      <section class="panel-item" id="panel-section-muse" data-provider="muse" aria-label="Muse">
         <header class="panel-header">
           <h2 class="panel-provider-name">Muse</h2>
           <select id="muse" aria-label="Muse conversation"><option value="">Select a Muse conversation</option></select>
           <button id="list" class="icon-btn" title="Refresh open Muse tabs" aria-label="Refresh open Muse tabs"><span class="material-symbols-outlined" aria-hidden="true">refresh</span></button>
           <button id="view" class="icon-btn" title="Show selected Muse tab" aria-label="Show selected Muse tab"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span></button>
+          <button id="muse-close" class="icon-btn panel-close" type="button" data-close-panel="muse" title="Close the Muse panel" aria-label="Close the Muse panel"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
         </header>
         <output class="panel-status" id="muse-status" aria-live="polite"></output>
         <div class="thread" id="muse-thread" tabindex="0" aria-label="Muse conversation"></div>
         <iframe id="muse-frame" class="live-frame" title="Muse live chat" hidden></iframe>
       </section>
-      <section class="panel-item" data-provider="exrem" aria-label="Dot">
+      <section class="panel-item" id="panel-section-exrem" data-provider="exrem" aria-label="Dot">
         <header class="panel-header">
           <h2 class="panel-provider-name">Dot</h2>
           <input type="url" id="dot" aria-label="Exact Dot URL" placeholder="Paste the exact Dot URL">
           <button id="open-dot" class="icon-btn" title="Open exact Dot" aria-label="Open exact Dot"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span></button>
+          <button id="exrem-close" class="icon-btn panel-close" type="button" data-close-panel="exrem" title="Close the Dot panel" aria-label="Close the Dot panel"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
         </header>
         <output class="panel-status" id="exrem-status" aria-live="polite"></output>
         <div class="thread" id="exrem-thread" tabindex="0" aria-label="Dot conversation"></div>
         <iframe id="exrem-frame" class="live-frame" title="Dot live chat" hidden></iframe>
       </section>
-      <section class="panel-item" data-provider="chatgpt" aria-label="ChatGPT">
+      <section class="panel-item" id="panel-section-chatgpt" data-provider="chatgpt" aria-label="ChatGPT">
         <header class="panel-header">
           <h2 class="panel-provider-name">ChatGPT</h2>
           <select id="chatgpt" aria-label="ChatGPT conversation"><option value="">Select a ChatGPT conversation</option></select>
           <button id="list-chatgpt" class="icon-btn" title="Refresh open ChatGPT tabs" aria-label="Refresh open ChatGPT tabs"><span class="material-symbols-outlined" aria-hidden="true">refresh</span></button>
           <button id="view-chatgpt" class="icon-btn" title="Show selected ChatGPT tab" aria-label="Show selected ChatGPT tab"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span></button>
+          <button id="chatgpt-close" class="icon-btn panel-close" type="button" data-close-panel="chatgpt" title="Close the ChatGPT panel" aria-label="Close the ChatGPT panel"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
         </header>
         <output class="panel-status" id="chatgpt-status" aria-live="polite"></output>
         <div class="thread" id="chatgpt-thread" tabindex="0" aria-label="ChatGPT conversation"></div>
         <iframe id="chatgpt-frame" class="live-frame" title="ChatGPT live chat" hidden></iframe>
       </section>
-      <section class="panel-item" data-provider="panel4" aria-label="Fourth panel">
+      <section class="panel-item" id="panel-section-panel4" data-provider="panel4" aria-label="Fourth panel">
         <header class="panel-header">
           <h2 class="panel-provider-name">Panel 4</h2>
           <select id="panel4-provider" aria-label="Fourth panel type">

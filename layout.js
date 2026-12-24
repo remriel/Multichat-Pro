@@ -6,12 +6,41 @@ const fullscreen = document.querySelector("#full-screen");
 let chosen = "both";
 let lastSingle = "muse";
 
+// Every main panel can be closed. The closed set persists in
+// localStorage so a closed panel stays closed on the next open.
+// Reopen paths: the All button reopens every closed panel, and a
+// panel's own layout button (Muse / Dot / ChatGPT) reopens that
+// panel. The fourth panel keeps its own plus/close controls.
+const CLOSABLE = ["muse", "exrem", "chatgpt"];
+let closedPanels = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem("musedotClosedPanels") ?? "[]");
+  if (Array.isArray(saved)) closedPanels = new Set(saved.filter(name => CLOSABLE.includes(name)));
+} catch {}
+function saveClosedPanels() {
+  try { localStorage.setItem("musedotClosedPanels", JSON.stringify([...closedPanels])); } catch {}
+}
+function syncClosedDataset() {
+  for (const panel of panels) {
+    if (!panel.dataset) continue;
+    if (CLOSABLE.includes(panel.dataset.provider)) {
+      panel.dataset.closed = closedPanels.has(panel.dataset.provider) ? "true" : "false";
+    }
+  }
+}
+function notifyPanelsChanged() {
+  syncClosedDataset();
+  try { document.dispatchEvent(new CustomEvent("musedot-panels-changed")); } catch {}
+}
+
 function render() {
+  syncClosedDataset();
   const active = narrow.matches && chosen === "both" ? lastSingle : chosen;
   app.dataset.panel = active;
   for (const button of layoutButtons) button.setAttribute("aria-pressed", String(button.dataset.layout === active));
   for (const panel of panels) {
-    const hide = active !== "both" && panel.dataset.provider !== active;
+    const closed = CLOSABLE.includes(panel.dataset.provider) && closedPanels.has(panel.dataset.provider);
+    const hide = closed || (active !== "both" && panel.dataset.provider !== active);
     if (hide && panel.contains(document.activeElement)) layoutButtons.find(b => b.dataset.layout === active)?.focus();
     panel.hidden = hide;
   }
@@ -19,8 +48,26 @@ function render() {
 for (const button of layoutButtons) {
   button.addEventListener("click", () => {
     chosen = button.dataset.layout;
-    if (chosen !== "both") lastSingle = chosen;
+    let reopened = false;
+    if (chosen === "both") {
+      if (closedPanels.size) { closedPanels.clear(); reopened = true; }
+    } else {
+      lastSingle = chosen;
+      if (closedPanels.delete(chosen)) reopened = true;
+    }
+    if (reopened) saveClosedPanels();
     render();
+    if (reopened) notifyPanelsChanged();
+  });
+}
+for (const button of document.querySelectorAll("[data-close-panel]")) {
+  button.addEventListener("click", () => {
+    const provider = button.dataset.closePanel;
+    if (!CLOSABLE.includes(provider) || closedPanels.has(provider)) return;
+    closedPanels.add(provider);
+    saveClosedPanels();
+    render();
+    notifyPanelsChanged();
   });
 }
 narrow.addEventListener("change", render);
