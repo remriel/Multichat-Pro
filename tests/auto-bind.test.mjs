@@ -19,7 +19,8 @@ async function setup({configured=true,museTabTitle='Muse Saved',savedTitle='Muse
   addEventListener(){},
   removeAttribute(){delete this.src},getAttribute(){return this.src??null;}});
  let timer, healthy=true;
- const doc={activeElement:null,getElementById:el,querySelectorAll:()=>[]};
+ const removedIds=new Set(['muse','chatgpt','panel4','embedded']);
+ const doc={activeElement:null,getElementById:id=>removedIds.has(id)?null:el(id),querySelectorAll:()=>[]};
  const api={runtime:{id:'test'},storage:{local:{get:async()=>({...store}),set:async p=>Object.assign(store,p)}},
  tabs:{query:async({url})=>tabs.filter(t=>t.url.startsWith(new URL(url).origin)),get:async id=>tabs.find(t=>t.id===id),getCurrent:async()=>({id:9}),create:async opts=>calls.push(['create',opts])},
  declarativeNetRequest:{updateSessionRules:async()=>{}},webNavigation:{getAllFrames:async()=>frames},
