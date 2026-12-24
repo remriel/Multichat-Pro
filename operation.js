@@ -51,12 +51,12 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
       const binding = globalThis.panelizeAgentBinding;
       const candidates = editorCandidates().filter(node => node.checkVisibility() && node.getBoundingClientRect().width > 0);
       const editor = globalThis.panelizeBoundEditor;
-      return {healthy: binding?.signal.aborted === false && binding.title === document.title &&
+      return {healthy: binding?.signal.aborted === false &&
         globalThis.panelizeBoundToken === token && candidates.length === 1 && candidates[0] === editor};
     }
     if (phase === "snapshot") {
       const binding = globalThis.panelizeAgentBinding;
-      if (!binding || binding.signal.aborted || globalThis.panelizeBoundToken !== token || binding.title !== document.title)
+      if (!binding || binding.signal.aborted || globalThis.panelizeBoundToken !== token)
         throw Error("Conversation changed. Bind conversations again.");
       const lines = dot
         ? [...document.querySelectorAll("article[data-message-id] .message-content")].slice(-30).map(node => node.innerText)
@@ -78,7 +78,7 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
       // Text goes out plain; the same blocks also go out as HTML with
       // their images, so a paste into a rich editor keeps the images.
       const binding = globalThis.panelizeAgentBinding;
-      if (!binding || binding.signal.aborted || globalThis.panelizeBoundToken !== token || binding.title !== document.title)
+      if (!binding || binding.signal.aborted || globalThis.panelizeBoundToken !== token)
         throw Error("Conversation changed. Bind conversations again.");
       const blocks = dot
         ? [...document.querySelectorAll("article[data-message-id] .message-content")]
@@ -110,7 +110,7 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
       // The Muse panel dropdown is filled from the conversation links in
       // the bound Muse page sidebar (his Muse chats and side chats).
       const binding = globalThis.panelizeAgentBinding;
-      if (!binding || binding.signal.aborted || globalThis.panelizeBoundToken !== token || binding.title !== document.title)
+      if (!binding || binding.signal.aborted || globalThis.panelizeBoundToken !== token)
         throw Error("Conversation changed. Bind conversations again.");
       if (name === "ChatGPT") {
         // The ChatGPT dropdown is filled from the conversation links in
@@ -268,12 +268,12 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
       globalThis.panelizeBoundEditor = editor;
       globalThis.panelizeBoundToken = token;
       const invalidate = () => binding.abort();
-      for (const event of ["pointerdown","keydown","popstate","hashchange","pagehide"]) {
+      for (const event of ["popstate","hashchange","pagehide"]) {
         window.addEventListener(event,invalidate,{capture:true,signal:binding.signal});
       }
       return "Bound";
     }
-    if (globalThis.panelizeAgentBinding?.signal.aborted !== false || globalThis.panelizeAgentBinding.title !== document.title || globalThis.panelizeBoundEditor !== editor || globalThis.panelizeBoundToken !== token)
+    if (globalThis.panelizeAgentBinding?.signal.aborted !== false || globalThis.panelizeBoundEditor !== editor || globalThis.panelizeBoundToken !== token)
       throw Error("Conversation changed. Bind destinations again.");
     if (phase === "inspect") {
       if (editor.disabled || editor.readOnly) throw Error("Composer is unavailable");
