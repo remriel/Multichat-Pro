@@ -14,8 +14,16 @@ let lastSingle = "muse";
 const CLOSABLE = ["muse", "exrem", "chatgpt"];
 let closedPanels = new Set();
 try {
-  const saved = JSON.parse(localStorage.getItem("musedotClosedPanels") ?? "[]");
-  if (Array.isArray(saved)) closedPanels = new Set(saved.filter(name => CLOSABLE.includes(name)));
+  const raw = localStorage.getItem("musedotClosedPanels");
+  if (raw === null) {
+    // Default panels (Gev, 1.15.0): Muse and Dot only. ChatGPT
+    // starts closed until the user adds it with its layout button.
+    // Once the user changes anything, their saved set rules.
+    closedPanels = new Set(["chatgpt"]);
+  } else {
+    const saved = JSON.parse(raw);
+    if (Array.isArray(saved)) closedPanels = new Set(saved.filter(name => CLOSABLE.includes(name)));
+  }
 } catch {}
 function saveClosedPanels() {
   try { localStorage.setItem("musedotClosedPanels", JSON.stringify([...closedPanels])); } catch {}

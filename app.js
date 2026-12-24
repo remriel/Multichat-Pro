@@ -13,6 +13,8 @@ function reset() {
 const isChatgptChatUrl = url => /^https:\/\/chatgpt\.com\/c\/[A-Za-z0-9-]+$/.test(url ?? "");
 const isGeminiChatUrl = url => /^https:\/\/gemini\.google\.com\/app\/[A-Za-z0-9_-]+$/.test(url ?? "");
 const GEMINI_HOME = "https://gemini.google.com/app";
+const isDeepseekChatUrl = url => /^https:\/\/chat\.deepseek\.com\/a\/chat\/s\/[A-Za-z0-9_-]+$/.test(url ?? "");
+const DEEPSEEK_HOME = "https://chat.deepseek.com/a/chat";
 for (const id of ["muse","dot"]) $(id).oninput=()=>{ settingsDirty=true; pendingFrameBind=null; reset(); };
 import {operate} from "./operation.js";
 const isDotTitle = title => /^(?:Exrem|Dot)$/i.test(title ?? "");
@@ -31,7 +33,7 @@ $("dot").value = agentDotUrl || "";
 // holds (a second ChatGPT, a second Muse, a second Dot, or a news
 // page). Both choices persist. It binds only in live-panel mode and
 // never blocks the main panels.
-let panel4Provider = ["chatgpt", "Muse", "dot", "news", "gemini"].includes(savedP4Provider) ? savedP4Provider : "chatgpt";
+let panel4Provider = ["chatgpt", "Muse", "dot", "news", "gemini", "deepseek"].includes(savedP4Provider) ? savedP4Provider : "chatgpt";
 let panel4Visible = savedP4Visible === true;
 $("panel4-provider").value = panel4Provider;
 $("panel4-dot").value = agentDotUrl2 || "";
@@ -285,6 +287,43 @@ async function populateGeminiSelect(selectEl, savedKey, historyKey, routeName) {
     if (wanted && byUrl.has(wanted)) selectEl.value = wanted;
   } catch {}
 }
+async function populateDeepseekSelect(selectEl, savedKey, historyKey, routeName) {
+  if (!$("embedded").checked) return;
+  try {
+    const stored = await chrome.storage.local.get([savedKey, historyKey]);
+    const saved = stored[savedKey];
+    const history = stored[historyKey] ?? [];
+    const byUrl = new Map();
+    for (const item of history) {
+      if (item?.url && !byUrl.has(item.url)) byUrl.set(item.url, item.title || item.url);
+    }
+    const route = bound.find(r => r.name === routeName);
+    if (route) {
+      try {
+        const result = await step(route, "list");
+        for (const chat of result?.chats ?? []) {
+          if (chat?.url && !byUrl.has(chat.url)) byUrl.set(chat.url, chat.title || chat.url);
+        }
+        if (result?.current?.url) {
+          if (!byUrl.has(result.current.url)) byUrl.set(result.current.url, result.current.title || result.current.url);
+          void recordHistory(historyKey, result.current);
+        }
+      } catch {}
+    }
+    const tabs = (await chrome.tabs.query({url: "https://chat.deepseek.com/*"})).filter(tab => isDeepseekChatUrl(tab.url));
+    for (const tab of tabs) {
+      if (tab.url && !byUrl.has(tab.url)) byUrl.set(tab.url, tab.title || tab.url);
+    }
+    if (saved?.url && saved.url !== DEEPSEEK_HOME && !byUrl.has(saved.url)) {
+      byUrl.set(saved.url, saved.title || "Saved DeepSeek conversation");
+    }
+    const current = selectEl.value;
+    selectEl.replaceChildren(new Option("Choose a DeepSeek conversation", ""));
+    for (const [url, title] of byUrl) selectEl.add(new Option(title, url));
+    const wanted = current && byUrl.has(current) ? current : saved?.url;
+    if (wanted && byUrl.has(wanted)) selectEl.value = wanted;
+  } catch {}
+}
 async function populatePanel4Select() {
   if (!panel4Visible || !$("embedded").checked) return;
   try {
@@ -294,6 +333,8 @@ async function populatePanel4Select() {
       await populateMuseSelect($("panel4"), "rememberedClaude2", "Panel4");
     } else if (panel4Provider === "gemini") {
       await populateGeminiSelect($("panel4"), "rememberedGemini", "geminiChatHistory", "Panel4");
+    } else if (panel4Provider === "deepseek") {
+      await populateDeepseekSelect($("panel4"), "rememberedDeepseek", "deepseekChatHistory", "Panel4");
     }
   } catch {}
 }
@@ -321,6 +362,14 @@ $("panel4").addEventListener("change", () => {
       const title = $("panel4").selectedOptions?.[0]?.textContent ?? "";
       await chrome.storage.local.set({rememberedGemini:{url, ...(title && title !== "Gemini" ? {title} : {})}});
       void recordHistory("geminiChatHistory", {url, title: title || "Gemini conversation"});
+      await bindFrames();
+    } else if (panel4Provider === "deepseek") {
+      const url = $("panel4").value;
+      if (!url) return;
+      if (!isDeepseekChatUrl(url) && url !== DEEPSEEK_HOME) throw Error("Select a DeepSeek conversation");
+      const title = $("panel4").selectedOptions?.[0]?.textContent ?? "";
+      await chrome.storage.local.set({rememberedDeepseek:{url, ...(title ? {title} : {})}});
+      void recordHistory("deepseekChatHistory", {url, title: title || "DeepSeek conversation"});
       await bindFrames();
     }
   });
@@ -384,9 +433,23 @@ async function syncGeminiMemory() {
     void recordHistory("geminiChatHistory", {url: frame.url, title: "Gemini conversation"});
   } catch {}
 }
+async function syncDeepseekMemory() {
+  const route = bound.find(r => r.name === "Panel4" && r.slot === "deepseek");
+  if (!$("embedded").checked || !route) return;
+  try {
+    const frame = await frameForRoute(route);
+    if (!frame || !isDeepseekChatUrl(frame.url)) return;
+    const saved = (await chrome.storage.local.get("rememberedDeepseek")).rememberedDeepseek;
+    if (saved?.url !== frame.url) {
+      await chrome.storage.local.set({rememberedDeepseek: {url: frame.url}});
+    }
+    void recordHistory("deepseekChatHistory", {url: frame.url, title: "DeepSeek conversation"});
+  } catch {}
+}
 chrome.webNavigation?.onCommitted?.addListener(details => {
   if (details.tabId && isChatgptChatUrl(details.url)) void syncChatgptMemory();
   if (details.tabId && isGeminiChatUrl(details.url)) void syncGeminiMemory();
+  if (details.tabId && isDeepseekChatUrl(details.url)) void syncDeepseekMemory();
 });
 // The Muse panels remember their last chat the same way. Muse side
 // chats live at muse.ai/thread/<id> and the main chat at muse.ai/; he
@@ -712,12 +775,14 @@ async function saveRouteMemory(route, savedClaude2 = null) {
     await chrome.storage.local.set({agentDotUrl2:route.url});
   } else if (route.name === "Panel4" && route.slot === "gemini" && isGeminiChatUrl(route.url)) {
     await chrome.storage.local.set({rememberedGemini:{url:route.url}});
+  } else if (route.name === "Panel4" && route.slot === "deepseek" && isDeepseekChatUrl(route.url)) {
+    await chrome.storage.local.set({rememberedDeepseek:{url:route.url}});
   }
 }
 
 async function bindFrames() {
   showLivePanels(true);
-  const {rememberedMuse: saved, rememberedChatgpt: savedGpt, rememberedChatgpt2: savedGpt2, rememberedClaude2: savedClaude2, rememberedGemini: savedGem} = await chrome.storage.local.get(["rememberedMuse","rememberedChatgpt","rememberedChatgpt2","rememberedClaude2","rememberedGemini"]);
+  const {rememberedMuse: saved, rememberedChatgpt: savedGpt, rememberedChatgpt2: savedGpt2, rememberedClaude2: savedClaude2, rememberedGemini: savedGem, rememberedDeepseek: savedDsk} = await chrome.storage.local.get(["rememberedMuse","rememberedChatgpt","rememberedChatgpt2","rememberedClaude2","rememberedGemini","rememberedDeepseek"]);
   const muse = new URL(saved?.url ?? "https://muse.ai/");
   if (muse.origin !== "https://muse.ai") throw Error("Saved Muse URL is invalid.");
   let dot = $("dot").value.trim();
@@ -758,6 +823,8 @@ async function bindFrames() {
       }
     } else if (panel4Provider === "gemini") {
       definitions.push({name:"Panel4", url:isGeminiChatUrl(savedGem?.url) ? new URL(savedGem.url).href : GEMINI_HOME, operateName:"Gemini", homeOk:true, matchPrefix:GEMINI_HOME, slot:"gemini"});
+    } else if (panel4Provider === "deepseek") {
+      definitions.push({name:"Panel4", url:isDeepseekChatUrl(savedDsk?.url) ? new URL(savedDsk.url).href : DEEPSEEK_HOME, operateName:"DeepSeek", homeOk:true, matchPrefix:DEEPSEEK_HOME, slot:"deepseek"});
     } else if (panel4Provider === "news") {
       definitions.push({name:"Panel4", url:$("panel4-news").value.trim() || "https://news.google.com/", operateName:null, news:true, slot:"news"});
     }
@@ -1033,6 +1100,7 @@ async function checkBindings() {
     await syncChatgptMemory();
     await syncMuseMemory();
     await syncGeminiMemory();
+    await syncDeepseekMemory();
     const snapshot = [...bound];
     if (snapshot.length >= 2) {
       const results = await Promise.allSettled(snapshot.map(route => step(route,"health")));
