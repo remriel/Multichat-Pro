@@ -20,6 +20,7 @@
       <button type="button" id="shortcut-claude" class="provider-shortcut" data-shortcut-provider="Muse" title="Open a Muse panel">Claude</button>
       <button type="button" id="shortcut-gemini" class="provider-shortcut" data-shortcut-provider="gemini" title="Open a Gemini panel">Gemini</button>
       <button type="button" id="shortcut-deepseek" class="provider-shortcut" data-shortcut-provider="deepseek" title="Open a DeepSeek panel">DeepSeek</button>
+      <button type="button" id="custom-add" class="provider-shortcut" title="Add a custom provider by URL">+ Custom</button>
     </div>
     <div class="toolbar-actions">
       <label class="live-toggle"><input id="embedded" type="checkbox"> Live<span class="wide-label"> panels</span></label>
@@ -27,11 +28,25 @@
       <button id="full-screen" class="icon-btn" type="button" title="Enter full screen" aria-label="Enter full screen"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
     </div>
   </header>
+  <div id="custom-form" hidden>
+    <input type="text" id="custom-name" aria-label="Custom provider name" placeholder="Provider name" maxlength="24">
+    <input type="url" id="custom-url" aria-label="Custom provider URL" placeholder="https://example.com/">
+    <input type="color" id="custom-color" aria-label="Custom provider color" value="#8ab4ff">
+    <button type="button" id="custom-save">Add provider</button>
+    <button type="button" id="custom-cancel">Cancel</button>
+    <span id="custom-list"></span>
+  </div>
   <main id="main-content" aria-label="Chats">
     <div id="panel-grid">
       <section class="panel-item" id="panel-section-muse" data-provider="muse" aria-label="Muse">
         <header class="panel-header">
-          <h2 class="panel-provider-name">Muse</h2>
+          <select id="muse-provider" class="panel-provider-select" aria-label="Choose a provider to open instead of Muse" title="Choose a provider to open instead of Muse">
+            <option value="Muse" class="opt-claude" selected>Claude</option>
+            <option value="dot" class="opt-dot">Dot</option>
+            <option value="chatgpt" class="opt-chatgpt">ChatGPT</option>
+            <option value="gemini" class="opt-gemini">Gemini</option>
+            <option value="deepseek" class="opt-deepseek">DeepSeek</option>
+          </select>
           <select id="muse" aria-label="Muse conversation"><option value="">Select a Muse conversation</option></select>
           <button id="list" class="icon-btn" title="Refresh open Muse tabs" aria-label="Refresh open Muse tabs"><span class="material-symbols-outlined" aria-hidden="true">refresh</span></button>
           <button id="view" class="icon-btn" title="Show selected Muse tab" aria-label="Show selected Muse tab"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span></button>
@@ -44,7 +59,13 @@
       </section>
       <section class="panel-item" id="panel-section-exrem" data-provider="exrem" aria-label="Dot">
         <header class="panel-header">
-          <h2 class="panel-provider-name">Dot</h2>
+          <select id="exrem-provider" class="panel-provider-select" aria-label="Choose a provider to open instead of Dot" title="Choose a provider to open instead of Dot">
+            <option value="dot" class="opt-dot" selected>Dot</option>
+            <option value="Muse" class="opt-claude">Claude</option>
+            <option value="chatgpt" class="opt-chatgpt">ChatGPT</option>
+            <option value="gemini" class="opt-gemini">Gemini</option>
+            <option value="deepseek" class="opt-deepseek">DeepSeek</option>
+          </select>
           <input type="url" id="dot" aria-label="Exact Dot URL" placeholder="Paste the exact Dot URL">
           <button id="open-dot" class="icon-btn" title="Open exact Dot" aria-label="Open exact Dot"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span></button>
           <button id="exrem-copy" class="icon-btn panel-copy" type="button" title="Copy all text in this panel" aria-label="Copy all text in the Dot panel"><span class="material-symbols-outlined" aria-hidden="true">content_copy</span></button>

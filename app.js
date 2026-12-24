@@ -26,14 +26,18 @@ const realMuseTitle = saved => {
   const title = saved?.title?.trim();
   return title && title !== "Muse" ? title : null;
 };
-const {agentDotUrl, embeddedPanels, panel4Provider: savedP4Provider, panel4Visible: savedP4Visible, agentDotUrl2, panel4NewsUrl} = await chrome.storage.local.get(["agentDotUrl", "embeddedPanels", "panel4Provider", "panel4Visible", "agentDotUrl2", "panel4NewsUrl"]);
+const {agentDotUrl, embeddedPanels, panel4Provider: savedP4Provider, panel4Visible: savedP4Visible, agentDotUrl2, panel4NewsUrl, customProviders: savedCustoms} = await chrome.storage.local.get(["agentDotUrl", "embeddedPanels", "panel4Provider", "panel4Visible", "agentDotUrl2", "panel4NewsUrl", "customProviders"]);
 $("embedded").checked = embeddedPanels !== false;
 $("dot").value = agentDotUrl || "";
 // The optional fourth panel: Gev shows or hides it, and picks what it
 // holds (a second ChatGPT, a second Muse, a second Dot, or a news
 // page). Both choices persist. It binds only in live-panel mode and
 // never blocks the main panels.
-let panel4Provider = ["chatgpt", "Muse", "dot", "news", "gemini", "deepseek"].includes(savedP4Provider) ? savedP4Provider : "chatgpt";
+// Custom providers (1.18.0): user-added view-only panels, each a
+// name, a URL, and a color, stored under customProviders. They join
+// every provider dropdown as "custom:<id>" and load in panel four.
+let customProviders = Array.isArray(savedCustoms) ? savedCustoms.filter(c => c?.id && c?.url && c?.name) : [];
+let panel4Provider = ["chatgpt", "Muse", "dot", "news", "gemini", "deepseek"].includes(savedP4Provider) || customProviders.some(c => "custom:" + c.id === savedP4Provider) ? savedP4Provider : "chatgpt";
 let panel4Visible = savedP4Visible === true;
 $("panel4-provider").value = panel4Provider;
 $("panel4-dot").value = agentDotUrl2 || "";
@@ -47,16 +51,18 @@ function applyPanel4Chrome() {
     addButton.title = panel4Visible ? "Hide the fourth panel" : "Show the fourth panel";
   }
   $("panel4-add-icon").textContent = panel4Visible ? "close" : "add";
-  $("panel4").hidden = panel4Provider === "dot" || panel4Provider === "news";
+  const p4Custom = panel4Provider.startsWith("custom:");
+  $("panel4").hidden = panel4Provider === "dot" || panel4Provider === "news" || p4Custom;
   $("panel4-dot").hidden = panel4Provider !== "dot";
   $("panel4-news").hidden = panel4Provider !== "news";
-  $("list-panel4").hidden = panel4Provider === "news";
-  $("view-panel4").hidden = panel4Provider === "news";
+  $("list-panel4").hidden = panel4Provider === "news" || p4Custom;
+  $("view-panel4").hidden = panel4Provider === "news" || p4Custom;
   const p4Select = $("panel4-provider");
   if (p4Select?.dataset) p4Select.dataset.provider = panel4Provider;
   const p4Colors = {chatgpt: "#6fe3b4", Muse: "#ff9bc8", gemini: "#8ab4ff", deepseek: "#6f7dff", dot: "#cbb2ff", news: "#9e9e9e"};
+  const p4Color = p4Custom ? (customProviders.find(c => "custom:" + c.id === panel4Provider)?.color ?? "#8ab4ff") : (p4Colors[panel4Provider] ?? "#6fe3b4");
   const p4Section = $("panel-section-panel4");
-  if (p4Section?.style?.setProperty) p4Section.style.setProperty("--provider", p4Colors[panel4Provider] ?? "#6fe3b4");
+  if (p4Section?.style?.setProperty) p4Section.style.setProperty("--provider", p4Color);
 }
 applyPanel4Chrome();
 async function setPanel4Visible(next) {
@@ -272,23 +278,98 @@ for (const shortcut of document.querySelectorAll("[data-shortcut-provider]")) {
     });
   });
 }
-// The ChatGPT panel name is a provider dropdown (Gev, 1.16.0):
-// picking another provider opens it in the fourth panel and closes
-// ChatGPT, so the chosen provider takes ChatGPT's place on screen.
-// The close runs after this action ends, so the panels-changed
-// handler is not swallowed by the busy guard.
-$("chatgpt-provider")?.addEventListener?.("change", event => {
-  const value = event.target.value;
-  event.target.value = "chatgpt";
-  if (value === "chatgpt") return;
-  void (async () => {
-    await runAction(async () => {
-      await choosePanel4Provider(value);
-      if (!panel4Visible) await setPanel4Visible(true);
+// Every main panel name is a provider dropdown (Gev, 1.16.0 for
+// ChatGPT, 1.18.0 for Muse and Dot too): picking another provider
+// opens it in the fourth panel and closes this panel, so the chosen
+// provider takes its place on screen. The close runs after this
+// action ends, so the panels-changed handler is not swallowed by
+// the busy guard.
+function wireProviderSwap(selectId, ownValue, closeId) {
+  $(selectId)?.addEventListener?.("change", event => {
+    const value = event.target.value;
+    event.target.value = ownValue;
+    if (value === ownValue) return;
+    void (async () => {
+      await runAction(async () => {
+        await choosePanel4Provider(value);
+        if (!panel4Visible) await setPanel4Visible(true);
+      });
+      $(closeId)?.click();
+    })();
+  });
+}
+wireProviderSwap("chatgpt-provider", "chatgpt", "chatgpt-close");
+wireProviderSwap("muse-provider", "Muse", "muse-close");
+wireProviderSwap("exrem-provider", "dot", "exrem-close");
+// Custom providers: the + Custom button opens a small form (name,
+// URL, color). Saving adds the provider to every dropdown at once.
+// A chip in the form removes a provider again; removing the one in
+// use resets the fourth panel to ChatGPT.
+function renderCustomOptions() {
+  for (const selectId of ["panel4-provider", "chatgpt-provider", "muse-provider", "exrem-provider"]) {
+    const sel = $(selectId);
+    if (!sel?.querySelectorAll) continue;
+    for (const opt of [...sel.querySelectorAll("option.opt-custom")]) opt.remove();
+    for (const custom of customProviders) {
+      const opt = new Option(custom.name, "custom:" + custom.id);
+      opt.className = "opt-custom";
+      opt.style.color = custom.color;
+      sel.add(opt);
+    }
+  }
+  if ($("panel4-provider")) $("panel4-provider").value = panel4Provider;
+}
+function renderCustomList() {
+  const list = $("custom-list");
+  if (!list) return;
+  list.replaceChildren();
+  for (const custom of customProviders) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "custom-chip";
+    chip.style.color = custom.color;
+    chip.textContent = custom.name + " ✕";
+    chip.title = "Remove " + custom.name;
+    chip.addEventListener("click", () => {
+      void runAction(async () => {
+        customProviders = customProviders.filter(c => c.id !== custom.id);
+        await chrome.storage.local.set({customProviders});
+        if (panel4Provider === "custom:" + custom.id) await choosePanel4Provider("chatgpt");
+        renderCustomOptions();
+        renderCustomList();
+      });
     });
-    $("chatgpt-close")?.click();
-  })();
+    list.appendChild(chip);
+  }
+}
+$("custom-add")?.addEventListener?.("click", () => {
+  const form = $("custom-form");
+  if (form) form.hidden = !form.hidden;
+  renderCustomList();
 });
+$("custom-cancel")?.addEventListener?.("click", () => {
+  const form = $("custom-form");
+  if (form) form.hidden = true;
+});
+$("custom-save")?.addEventListener?.("click", () => {
+  void runAction(async () => {
+    const name = $("custom-name").value.trim();
+    const urlText = $("custom-url").value.trim();
+    const color = $("custom-color").value || "#8ab4ff";
+    if (!name) throw Error("Give the custom provider a name");
+    let parsed;
+    try { parsed = new URL(urlText); } catch { throw Error("Give the custom provider a full URL"); }
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw Error("The custom provider URL must start with http:// or https://");
+    customProviders = [...customProviders, {id: "cp" + Date.now().toString(36), name, url: parsed.href, color}];
+    await chrome.storage.local.set({customProviders});
+    renderCustomOptions();
+    renderCustomList();
+    $("custom-name").value = "";
+    $("custom-url").value = "";
+    show("Workspace", "Custom provider " + name + " added. Pick it in any panel dropdown.");
+  });
+});
+renderCustomOptions();
 async function populateGeminiSelect(selectEl, savedKey, historyKey, routeName) {
   if (!$("embedded").checked) return;
   try {
@@ -864,8 +945,12 @@ async function bindFrames() {
       definitions.push({name:"Panel4", url:isGeminiChatUrl(savedGem?.url) ? new URL(savedGem.url).href : GEMINI_HOME, operateName:"Gemini", homeOk:true, matchPrefix:GEMINI_HOME, slot:"gemini"});
     } else if (panel4Provider === "deepseek") {
       definitions.push({name:"Panel4", url:isDeepseekChatUrl(savedDsk?.url) ? new URL(savedDsk.url).href : DEEPSEEK_HOME, operateName:"DeepSeek", homeOk:true, matchPrefix:DEEPSEEK_HOME, slot:"deepseek"});
+    } else if (panel4Provider.startsWith("custom:")) {
+      const custom = customProviders.find(c => "custom:" + c.id === panel4Provider);
+      if (custom) definitions.push({name:"Panel4", url:custom.url, operateName:null, viewOnly:true, viewLabel:custom.name, slot:"custom"});
+      else show("Panel4", "That custom provider is gone.");
     } else if (panel4Provider === "news") {
-      definitions.push({name:"Panel4", url:$("panel4-news").value.trim() || "https://news.google.com/", operateName:null, news:true, slot:"news"});
+      definitions.push({name:"Panel4", url:$("panel4-news").value.trim() || "https://news.google.com/", operateName:null, news:true, viewOnly:true, viewLabel:"news", slot:"news"});
     }
   }
   // Closed main panels take no part in this bind at all.
@@ -899,7 +984,7 @@ async function bindFrames() {
     for (const def of definitions) {
       const element = $(def.name.toLowerCase()+"-frame");
       if (element.getAttribute("src")!==def.url) element.src=def.url;
-      show(def.name, def.news ? "Showing news." : "Loading live chat.");
+      show(def.name, (def.news || def.viewOnly) ? "Showing " + (def.viewLabel ?? "news") + "." : "Loading live chat.");
     }
     return;
   }
@@ -936,10 +1021,10 @@ async function bindFrames() {
   const routes = [];
   for (const def of [...definitions.filter(d=>!d.homeOk), ...definitions.filter(d=>d.homeOk)]) {
     const frame = matchFrame(def);
-    if (def.news) {
+    if (def.news || def.viewOnly) {
       if (frame) {
         claimed.add(frame.documentId);
-        show("Panel4","Showing news.");
+        show("Panel4","Showing " + (def.viewLabel ?? "news") + ".");
       }
       continue;
     }
