@@ -8,9 +8,10 @@ let pendingFrameBind = null;
 function reset() {
   bound = [];
   for (const name of ["muse", "exrem", "chatgpt", "panel4"]) $(name+"-thread").textContent = "";
-  for (const id of ["dry","send","tile"]) $(id).disabled=true;
+  for (const id of ["send","tile"]) $(id).disabled=true;
 }
 const isChatgptChatUrl = url => /^https:\/\/chatgpt\.com\/c\/[A-Za-z0-9-]+$/.test(url ?? "");
+const isDotUrl = url => /^https:\/\/chatgpt\.com\/dots\/[A-Za-z0-9~_-]+/.test(url ?? "");
 const isGeminiChatUrl = url => /^https:\/\/gemini\.google\.com\/app\/[A-Za-z0-9_-]+$/.test(url ?? "");
 const GEMINI_HOME = "https://gemini.google.com/app";
 const isDeepseekChatUrl = url => /^https:\/\/chat\.deepseek\.com\/a\/chat\/s\/[A-Za-z0-9_-]+$/.test(url ?? "");
@@ -186,7 +187,7 @@ async function runAction(fn) {
     try {await fn()} catch(e){show("Workspace",e.message)}
     finally {
       buttons.forEach(e=>e.disabled=false);
-      for(const key of ["dry","send"]) $(key).disabled=!bound.length;
+      for(const key of ["send"]) $(key).disabled=!bound.length;
       $("tile").disabled=!bound.length || embeddedBox.checked;
       busy = false;
     }
@@ -923,7 +924,10 @@ async function bind(savedMuse = null, savedChatgpt = null) {
   }
 }
 action("bind", async () => {
-  if (embeddedBox.checked) pendingFrameBind=exactDotUrl();
+  if (embeddedBox.checked) {
+    const value = $("dot").value.trim();
+    pendingFrameBind = isDotUrl(value) ? value : null;
+  }
   await bind();
 });
 
@@ -967,6 +971,7 @@ async function saveRouteMemory(route, savedClaude2 = null) {
     await chrome.storage.local.set({rememberedClaude2:{url:route.url, ...(realMuseTitle(savedClaude2) && savedClaude2.url === route.url ? {title:realMuseTitle(savedClaude2)} : {})}});
   } else if (route.name === "Panel4" && route.slot === "dot2") {
     await chrome.storage.local.set({agentDotUrl2:route.url});
+    if (isDotUrl(route.url) && $("panel4-dot").value.trim() !== route.url) $("panel4-dot").value = route.url;
   } else if (route.name === "Panel4" && route.slot === "gemini" && isGeminiChatUrl(route.url)) {
     await chrome.storage.local.set({rememberedGemini:{url:route.url}});
   } else if (route.name === "Panel4" && route.slot === "deepseek" && isDeepseekChatUrl(route.url)) {
@@ -981,21 +986,19 @@ async function bindFrames() {
   const {rememberedMuse: saved, rememberedChatgpt: savedGpt, rememberedChatgpt2: savedGpt2, rememberedClaude2: savedClaude2, rememberedGemini: savedGem, rememberedDeepseek: savedDsk, rememberedClaudeAi: savedClaAi} = await chrome.storage.local.get(["rememberedMuse","rememberedChatgpt","rememberedChatgpt2","rememberedClaude2","rememberedGemini","rememberedDeepseek","rememberedClaudeAi"]);
   const muse = new URL(saved?.url ?? "https://muse.ai/");
   if (muse.origin !== "https://muse.ai") throw Error("Saved Muse URL is invalid.");
+  // The Dot URL field is optional (Gev, 1.31.0): with a saved or
+  // typed Dot address the panel loads it exactly; without one the
+  // panel loads ChatGPT home and binds on its own to whatever Dot
+  // the frame shows. A missing Dot address never blocks any panel.
   let dot = $("dot").value.trim();
-  if (!panelIsClosed("Exrem")) {
-    if (!dot) {
-      show("Exrem","Enter your exact Dot URL and click Bind.");
-      return;
-    }
-    dot = exactDotUrl();
-  }
+  if (!isDotUrl(dot)) dot = "";
   const definitions = [
     // No expectedTitle for Muse: the saved title is the chat name (a
     // dropdown label), while the Muse page title is always the app
     // title ("Chat — Riel", with a shifting unread-count prefix). The
     // saved URL is the only identity; a title check can never pass.
     {name:"Muse", url:muse.href, operateName:"Muse", expectedTitle:null},
-    {name:"Exrem", url:dot, operateName:"Exrem"}
+    {name:"Exrem", url:dot || "https://chatgpt.com/", operateName:"Exrem", ...(dot ? {} : {dotAny:true})}
   ];
   // The ChatGPT panel binds on its own: the saved conversation when one
   // is saved, otherwise ChatGPT home (a new chat) with no pick needed.
@@ -1012,11 +1015,8 @@ async function bindFrames() {
       definitions.push({name:"Panel4", url:claude2, operateName:"Muse", expectedTitle:null, slot:"claude2"});
     } else if (panel4Provider === "dot") {
       const url2 = $("panel4-dot").value.trim();
-      if (/^https:\/\/chatgpt\.com\/dots\/[A-Za-z0-9~_-]+$/.test(url2)) {
-        definitions.push({name:"Panel4", url:url2, operateName:"Exrem", slot:"dot2"});
-      } else {
-        show("Panel4","Enter the exact Dot URL for panel four.");
-      }
+      const valid2 = isDotUrl(url2);
+      definitions.push({name:"Panel4", url: valid2 ? url2 : "https://chatgpt.com/", operateName:"Exrem", slot:"dot2", ...(valid2 ? {} : {dotAny:true})});
     } else if (panel4Provider === "gemini") {
       definitions.push({name:"Panel4", url:isGeminiChatUrl(savedGem?.url) ? new URL(savedGem.url).href : GEMINI_HOME, operateName:"Gemini", homeOk:true, matchPrefix:GEMINI_HOME, slot:"gemini"});
     } else if (panel4Provider === "deepseek") {
@@ -1076,6 +1076,14 @@ async function bindFrames() {
   const claimed = new Set();
   const matchFrame = def => {
     const pool = frames.filter(frame=>frame.parentFrameId===0 && !frame.errorOccurred && !claimed.has(frame.documentId));
+    // A discovery Dot definition claims a Dot conversation frame
+    // before any exact match: its placeholder home address would
+    // otherwise steal the plain ChatGPT home frame.
+    if (def.dotAny) {
+      const cand = pool.filter(frame=>isDotUrl(frame.url));
+      if (cand.length >= 1) return cand[0];
+      return null;
+    }
     const exact = pool.filter(frame=>sameUrl(frame.url,def.url));
     if (exact.length===1) return exact[0];
     // Two panels can hold the same ChatGPT address at once (two home
@@ -1111,57 +1119,47 @@ async function bindFrames() {
       continue;
     }
     if (!frame) {
-      show(def.name,"Waiting for the exact live chat.");
+      show(def.name, def.dotAny ? "Open your Dot in this panel. It binds on its own." : "Waiting for the exact live chat.");
       continue;
     }
     claimed.add(frame.documentId);
     routes.push({name:def.name, operateName:def.operateName, slot:def.slot ?? null, url:frame.url, id:tab.id, documentId:frame.documentId, expectedTitle:def.expectedTitle ?? null, token:crypto.randomUUID()});
   }
-  // The Muse and Dot pair is required, minus any panel Gev closed.
-  // The ChatGPT and fourth-panel routes join when their frames are
-  // ready and never block the pair.
-  const requiredNames = definitions.filter(def=>def.name==="Muse" || def.name==="Exrem").map(def=>def.name);
-  if (!requiredNames.every(name=>routes.some(route=>route.name===name))) return;
+  // Every open panel binds on its own (Gev, 1.31.0): no panel
+  // waits for another, and a panel that is not ready yet never
+  // blocks the ones that are. A route already bound to the same
+  // frame document keeps its binding; a new or moved route binds
+  // alone and saves what it is showing.
   void noteDeadChat(savedGpt?.url, "rememberedChatgpt", "ChatGPT");
   if (panel4Visible && panel4Provider === "chatgpt") void noteDeadChat(savedGpt2?.url, "rememberedChatgpt2", "Panel4");
-  const pairStable = requiredNames.every(name => {
-    const current = bound.find(route=>route.name===name);
-    const next = routes.find(route=>route.name===name);
-    return current && next && current.documentId === next.documentId;
-  });
-  if (pairStable) {
-    refreshPanelDropdowns();
-    void populatePanel4Select();
-    // The pair is already bound to these frames. Only the optional
-    // routes can be new; bind each alone instead of rebinding the pair.
-    let joined = false;
-    for (const route of routes.filter(route=>route.name==="ChatGPT" || route.name==="Panel4")) {
-      if (bound.some(boundRoute=>boundRoute.name===route.name)) continue;
-      if (await all([route],"bind")) {
-        await saveRouteMemory(route, savedClaude2);
-        bound=[...bound, route];
-        joined = true;
+  let boundChanged = false;
+  for (const route of routes) {
+    const current = bound.find(b => b.name === route.name);
+    if (current && current.documentId === route.documentId) continue;
+    if (await all([route], "bind")) {
+      bound = [...bound.filter(b => b.name !== route.name), route];
+      boundChanged = true;
+      if (route.name === "Exrem" && isDotUrl(route.url)) {
+        dot = route.url;
+        if ($("dot").value.trim() !== route.url) $("dot").value = route.url;
+        await chrome.storage.local.set({agentDotUrl: route.url});
       }
+      if (route.name === "Muse") {
+        const rememberedMuse = {url: muse.href, ...(saved?.id ? {id: saved.id} : {}), ...(realMuseTitle(saved) ? {title: realMuseTitle(saved)} : {})};
+        await chrome.storage.local.set({rememberedMuse});
+      }
+      if (route.name === "ChatGPT" && isChatgptChatUrl(route.url)) {
+        await chrome.storage.local.set({rememberedChatgpt: {url: route.url}});
+      }
+      if (route.name === "Panel4") await saveRouteMemory(route, savedClaude2);
     }
-    if (joined) {
-      settingsDirty=false;
-      pendingFrameBind=null;
-    }
-    return;
   }
-  if (await all(routes,"bind")) {
-    const rememberedMuse = {url:muse.href, ...(saved?.id ? {id:saved.id} : {}), ...(realMuseTitle(saved) ? {title:realMuseTitle(saved)} : {})};
-    const gptRoute = routes.find(route=>route.name==="ChatGPT");
-    await chrome.storage.local.set({...(dot ? {agentDotUrl:dot} : {}), rememberedMuse,
-      ...(gptRoute && isChatgptChatUrl(gptRoute.url) ? {rememberedChatgpt:{url:gptRoute.url}} : {})});
-    const panel4Route = routes.find(route=>route.name==="Panel4");
-    if (panel4Route) await saveRouteMemory(panel4Route, savedClaude2);
-    bound=routes;
-    settingsDirty=false;
-    pendingFrameBind=null;
-    refreshPanelDropdowns();
-    void populatePanel4Select();
+  if (boundChanged) {
+    settingsDirty = false;
+    pendingFrameBind = null;
   }
+  refreshPanelDropdowns();
+  void populatePanel4Select();
 }
 
 async function openInBackground(url) {
@@ -1248,7 +1246,6 @@ action("tile",async()=>{
     else await chrome.windows.create({tabId:t.id,...bounds});
   }
 });
-action("dry",()=>all(bound,"inspect",$("prompt").value));
 action("send",async()=>{
   const prompt=$("prompt").value;
   if(!prompt.trim())throw Error("Enter a prompt");
@@ -1269,6 +1266,13 @@ action("send",async()=>{
     await new Promise(resolve=>setTimeout(resolve,250));
   }
   show("Workspace","Neither message was sent. A destination was unable to accept the shared prompt.");
+});
+// Ctrl+Enter (or Cmd+Enter) in the prompt sends to every bound panel.
+$("prompt").addEventListener("keydown", event => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+    event.preventDefault();
+    if (!$("send").disabled) $("send").click();
+  }
 });
 
 
@@ -1313,9 +1317,11 @@ async function checkBindings() {
       return;
     }
     const {agentDotUrl:savedDot, rememberedMuse:savedMuse, rememberedChatgpt:savedGpt} = await chrome.storage.local.get(["agentDotUrl","rememberedMuse","rememberedChatgpt"]);
-    if (!savedMuse?.url || !savedDot || savedDot !== $("dot").value.trim()) return;
     if (busy || settingsDirty) return;
-    const chatgptPending = embeddedBox.checked && !bound.some(route => route.name === "ChatGPT");
+    // Any open panel that is not bound yet stays pending, so the
+    // steady check keeps retrying it: a Dot opened inside its panel
+    // after load binds on this pass, with no Bind click (1.31.0).
+    const openPending = embeddedBox.checked && ["Muse", "Exrem", "ChatGPT"].some(name => !panelIsClosed(name) && !bound.some(route => route.name === name));
     // A fourth panel that missed its first bind window after a
     // provider swap stays pending too, so the steady check retries
     // it instead of leaving it waiting forever (found in 1.23.0
@@ -1331,7 +1337,7 @@ async function checkBindings() {
       const results = await Promise.allSettled(snapshot.map(route => routeLayoutHidden(route) ? true : step(route,"health")));
       if (busy || settingsDirty || snapshot.some((route,i) => bound[i] !== route)) return;
       if (results.every(result => result.status === "fulfilled" && result.value === true)) {
-        if (!chatgptPending && !panel4Pending) {
+        if (!openPending && !panel4Pending) {
           refreshPanelDropdowns();
           await refreshPanels();
           return;
@@ -1363,11 +1369,9 @@ const bindingComplete = () =>
   ["Muse", "Exrem"].filter(name => !panelIsClosed(name)).every(name => bound.some(route => route.name === name)) &&
   (!embeddedBox.checked || panelIsClosed("ChatGPT") || bound.some(route => route.name === "ChatGPT"));
 async function bindOnPageLoad(attempts = STARTUP_MAX_ATTEMPTS, elapsed = 0) {
-  const saved = await chrome.storage.local.get(["rememberedMuse","rememberedChatgpt"]);
   if (settingsDirty || bindingComplete()) return;
-  // No auto-select for a first-use install with an empty or incomplete pair.
-  if (!$("dot").value.trim()) return;
-  if (!saved.rememberedMuse?.url) return;
+  // Every open panel autobinds (Gev, 1.31.0): probing needs no
+  // saved conversation and no typed Dot address.
   await checkBindings();
   if (settingsDirty || bindingComplete() || attempts <= 1) return;
   const delay = elapsed < STARTUP_FAST_ATTEMPTS ? STARTUP_RETRY_MS : STARTUP_SLOW_MS;

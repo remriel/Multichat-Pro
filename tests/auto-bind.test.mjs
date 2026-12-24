@@ -19,7 +19,7 @@ async function setup({configured=true,museTabTitle='Muse Saved',savedTitle='Muse
   addEventListener(){},
   removeAttribute(){delete this.src},getAttribute(){return this.src??null;}});
  let timer, healthy=true;
- const removedIds=new Set(['muse','chatgpt','panel4','embedded']);
+ const removedIds=new Set(['muse','chatgpt','panel4','embedded','dry']);
  const doc={activeElement:null,getElementById:id=>removedIds.has(id)?null:el(id),querySelectorAll:()=>[]};
  const api={runtime:{id:'test'},storage:{local:{get:async()=>({...store}),set:async p=>Object.assign(store,p)}},
  tabs:{query:async({url})=>tabs.filter(t=>t.url.startsWith(new URL(url).origin)),get:async id=>tabs.find(t=>t.id===id),getCurrent:async()=>({id:9}),create:async opts=>calls.push(['create',opts])},
@@ -38,11 +38,11 @@ await embed.timer();assert.equal(count(embed,'bind'),5);assert.deepEqual(embed.a
 const duplicate=await setup();await duplicate.pump();assert.equal(count(duplicate,'bind'),3);
 duplicate.fail();
 duplicate.frames([{parentFrameId:0,documentId:'m1',url:muse},{parentFrameId:0,documentId:'d1',url:dot},{parentFrameId:0,documentId:'d2',url:dot}]);
-await duplicate.timer();assert.equal(duplicate.a.bound().length,0);assert.equal(count(duplicate,'bind'),3);
+await duplicate.timer();assert.equal(duplicate.a.bound().length,1);assert.equal(duplicate.a.bound()[0].name,'Muse');assert.equal(count(duplicate,'bind'),4);
 const stale=await setup();
 stale.el('dot').value='https://chatgpt.com/dots/unsaved'; stale.el('dot').oninput();
 await stale.pump(); assert.equal(count(stale,'bind'),0); assert.equal(stale.startup.length,0);
-const fresh=await setup({configured:false});await fresh.timer();assert.equal(count(fresh,'bind'),0);assert.equal(fresh.startup.length,0);
+const fresh=await setup({configured:false});await fresh.timer();assert.equal(count(fresh,'bind'),2);assert.equal(fresh.a.bound().length,2);assert.ok(fresh.a.bound().some(r=>r.name==='Exrem'&&r.url===dot));assert.equal(fresh.el('dot').value,dot);
 const placeholder=await setup({savedTitle:'Muse'});await placeholder.pump();assert.equal(count(placeholder,'bind'),3);
 assert.equal(placeholder.calls.find(c=>c[0]==='script'&&c[1]==='bind'&&c[2]===muse)[4],null);
 const slow=await setup({framesOpt:[]});for(let i=0;i<45;i++)await slow.pump();assert.equal(count(slow,'bind'),0);
