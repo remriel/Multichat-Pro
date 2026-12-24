@@ -89,7 +89,8 @@ button { min-block-size: 30px; padding: 3px 8px; white-space: nowrap; }
 #muse, #dot, #chatgpt, #prompt { background: var(--field); padding: 4px 6px; }
 #muse, #dot, #chatgpt { min-block-size: 30px; flex: 1 1 0; }
 ::placeholder { color: var(--muted); }
-.panel-status, #workspace { display: block; background: var(--bar); color: var(--muted); padding: 2px 6px; font-size: 12px; overflow-wrap: anywhere; max-block-size: 4.6em; overflow: auto; }
+#workspace { display: block; background: var(--bar); color: var(--muted); padding: 2px 6px; font-size: 12px; overflow-wrap: anywhere; max-block-size: 4.6em; overflow: auto; }
+.panel-status { color: var(--muted); font: 11px/1.2 system-ui, "Segoe UI", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-inline-size: 0; max-inline-size: 45%; }
 .panel-status:empty, #workspace:empty { display: none; }
 .thread, .live-frame { flex: 1 1 0; min-block-size: 0; min-inline-size: 0; inline-size: 100%; border: 0; }
 .thread { overflow: auto; padding: 8px clamp(7px, 1vw, 14px); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; scrollbar-width: thin; font: 14px/1.55 system-ui, "Segoe UI", sans-serif; }
@@ -122,13 +123,13 @@ button { min-block-size: 30px; padding: 3px 8px; white-space: nowrap; }
 .panel-provider-select:hover { background: #000; }
 .panel-header button { border-radius: 0; }
 .panel-header button:enabled:hover { background: #000; color: var(--provider); }
-.panel-status { border-bottom: 1px dashed var(--rule); font: 12px/1.5 system-ui, "Segoe UI", sans-serif; }
+.panel-status { letter-spacing: .02em; }
 #muse, #dot, #chatgpt, #panel4, #panel4-dot, #panel4-news { border-radius: 0; }
 #panel4, #panel4-dot, #panel4-news { background: var(--field); border: 1px solid var(--rule); padding: 4px 6px; min-block-size: 30px; flex: 1 1 0; }
 #muse:focus, #dot:focus, #chatgpt:focus, #prompt:focus { outline: 2px solid var(--lime); outline-offset: -2px; }
 .thread { scrollbar-color: var(--rule) transparent; }
-.thread::-webkit-scrollbar, .panel-status::-webkit-scrollbar { inline-size: 8px; block-size: 8px; }
-.thread::-webkit-scrollbar-thumb, .panel-status::-webkit-scrollbar-thumb { background: var(--rule); }
+.thread::-webkit-scrollbar { inline-size: 8px; block-size: 8px; }
+.thread::-webkit-scrollbar-thumb { background: var(--rule); }
 #custom-form { box-shadow: inset 0 -2px var(--lime); }
 #custom-form input, #custom-form button { border-radius: 0; }
 #custom-list .custom-chip { border-radius: 0; text-transform: uppercase; letter-spacing: .05em; }
