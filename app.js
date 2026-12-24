@@ -65,6 +65,7 @@ function applyPanel4Chrome() {
   const p4Color = p4Custom ? (customProviders.find(c => "custom:" + c.id === panel4Provider)?.color ?? "#8ab4ff") : (p4Colors[panel4Provider] ?? "#6fe3b4");
   const p4Section = $("panel-section-panel4");
   if (p4Section?.style?.setProperty) p4Section.style.setProperty("--provider", p4Color);
+  try { window.__multichatLayout?.rerender?.(); } catch {}
 }
 applyPanel4Chrome();
 async function setPanel4Visible(next) {
@@ -296,37 +297,38 @@ for (const shortcut of document.querySelectorAll("[data-shortcut-provider]")) {
     void openProviderPanel(shortcut.dataset.shortcutProvider);
   });
 }
-// Panel setups (Gev, 1.22.0): the grid button in the toolbar opens a
-// menu of named arrangements, like the Panelize layout picker. A
-// setup sets the closed panels and the fourth panel in one action.
-const PANEL_SETUPS = {
-  pair: {closed: ["chatgpt"], panel4: false},
-  "trio-gpt": {closed: [], panel4: false},
-  "trio-extra": {closed: ["chatgpt"], panel4: true},
-  all: {closed: [], panel4: true},
-  muse: {closed: ["exrem", "chatgpt"], panel4: false},
-  dot: {closed: ["muse", "chatgpt"], panel4: false},
-  gpt: {closed: ["muse", "exrem"], panel4: false}
+// Panel layouts (Gev, 1.22.0, reshaped 1.23.0): the grid button in
+// the toolbar opens a tile picker like the Panelize Select Layout
+// dialog. Seats fill in slot order: Muse, Dot, ChatGPT, then the
+// fourth panel. 2x2 stacks the four panels in two rows.
+const LAYOUT_CHOICES = {
+  "1x1": {closed: ["exrem", "chatgpt"], panel4: false, rows: 1},
+  "1x2": {closed: ["chatgpt"], panel4: false, rows: 1},
+  "1x3": {closed: [], panel4: false, rows: 1},
+  "1x4": {closed: [], panel4: true, rows: 1},
+  "2x2": {closed: [], panel4: true, rows: 2}
 };
-function currentSetupKey() {
+function currentLayoutKey() {
   const closed = (window.__multichatLayout?.getClosed?.() ?? []).slice().sort().join(",");
-  for (const [key, setup] of Object.entries(PANEL_SETUPS)) {
-    if (setup.closed.slice().sort().join(",") === closed && setup.panel4 === panel4Visible) return key;
+  const rows = window.__multichatLayout?.getRows?.() ?? 1;
+  for (const [key, choice] of Object.entries(LAYOUT_CHOICES)) {
+    if (choice.closed.slice().sort().join(",") === closed && choice.panel4 === panel4Visible && choice.rows === rows) return key;
   }
   return null;
 }
 function refreshSetupMenu() {
   try {
-    const key = currentSetupKey();
-    for (const btn of document.querySelectorAll("[data-setup]")) btn.setAttribute?.("aria-pressed", String(btn.dataset.setup === key));
+    const key = currentLayoutKey();
+    for (const btn of document.querySelectorAll("[data-layout-choice]")) btn.setAttribute?.("aria-pressed", String(btn.dataset.layoutChoice === key));
   } catch {}
 }
-async function applyPanelSetup(key) {
-  const setup = PANEL_SETUPS[key];
-  if (!setup) return;
+async function applyLayoutChoice(key) {
+  const choice = LAYOUT_CHOICES[key];
+  if (!choice) return;
   await runAction(async () => {
-    window.__multichatLayout?.setClosed?.(setup.closed);
-    if (panel4Visible !== setup.panel4) await setPanel4Visible(setup.panel4);
+    window.__multichatLayout?.setClosed?.(choice.closed);
+    window.__multichatLayout?.setRows?.(choice.rows);
+    if (panel4Visible !== choice.panel4) await setPanel4Visible(choice.panel4);
   });
   // The panels-changed event from setClosed fires while this action
   // holds the busy guard, so send it once more while idle.
@@ -340,11 +342,11 @@ $("setup-button")?.addEventListener?.("click", () => {
   $("setup-button").setAttribute?.("aria-expanded", String(!menu.hidden));
   if (!menu.hidden) refreshSetupMenu();
 });
-for (const setupBtn of document.querySelectorAll("[data-setup]")) {
-  setupBtn.addEventListener("click", () => {
+for (const layoutBtn of document.querySelectorAll("[data-layout-choice]")) {
+  layoutBtn.addEventListener("click", () => {
     const menu = $("setup-menu");
     if (menu) menu.hidden = true;
-    void applyPanelSetup(setupBtn.dataset.setup);
+    void applyLayoutChoice(layoutBtn.dataset.layoutChoice);
   });
 }
 // Every main panel name is a provider dropdown (Gev, 1.16.0 for

@@ -41,8 +41,19 @@ function notifyPanelsChanged() {
   try { document.dispatchEvent(new CustomEvent("musedot-panels-changed")); } catch {}
 }
 
+// Layout rows (1.23.0, Panelize style): the user can ask for a 2x2
+// grid. It only takes effect while four panels stand; with fewer
+// panels the workspace falls back to one row.
+let rowsPref = 1;
+try { rowsPref = localStorage.getItem("multichatRows") === "2" ? 2 : 1; } catch {}
+function saveRowsPref() {
+  try { localStorage.setItem("multichatRows", String(rowsPref)); } catch {}
+}
 function render() {
   syncClosedDataset();
+  const openMain = CLOSABLE.length - closedPanels.size;
+  const panel4On = app.dataset.panel4 === "on";
+  app.dataset.rows = rowsPref === 2 && openMain + (panel4On ? 1 : 0) === 4 ? "2" : "1";
   const active = narrow.matches && chosen === "both" ? lastSingle : chosen;
   app.dataset.panel = active;
   for (const button of layoutButtons) button.setAttribute("aria-pressed", String(button.dataset.layout === active));
@@ -91,7 +102,14 @@ window.__multichatLayout = {
     saveClosedPanels();
     render();
     notifyPanelsChanged();
-  }
+  },
+  getRows: () => rowsPref,
+  setRows(n) {
+    rowsPref = n === 2 ? 2 : 1;
+    saveRowsPref();
+    render();
+  },
+  rerender: () => render()
 };
 
 function syncFullscreen() {
