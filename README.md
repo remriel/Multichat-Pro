@@ -11,10 +11,10 @@ Multichat Pro is a browser workspace for working with several AI chats at once. 
 ## What it does
 
 - **Start with Muse and Dot.** Those two panels open by default. Everything else is opt-in, and you can change any of it.
-- **Panels connect themselves.** Open the workspace and each open panel finds its conversation and binds on its own. No setup ritual, no URL to paste first. If a panel ever loses its connection, it reconnects itself. The word **Bound** at the right end of each panel header tells you it is ready.
-- **Send once, read everywhere.** Type in the one composer at the bottom and press **Send all**, or hit **Ctrl+Enter**. Your prompt goes to every open panel at the same time.
+- **Panels connect themselves.** Open the workspace and each open panel finds its conversation and connects on its own. No setup steps, no links to paste first. If a panel ever drops its connection, it reconnects itself. The word **Bound** at the right end of each panel header tells you it is ready.
+- **Send once, read everywhere.** Type in the one message box at the bottom and press **Send all**, or hit **Ctrl+Enter**. Your prompt goes to every open panel at the same time.
 - **Customize every panel.** Each panel name is a color-coded dropdown. Pick a different provider and it opens right there. The top bar has one-click shortcuts, and the grid button offers panel layouts: one to four in a row, or a two-by-two grid.
-- **Add your own provider.** The **+ Custom** button takes a name, a URL, and a color. Your provider joins every dropdown and opens view-only in the fourth panel.
+- **Add your own provider.** The **+ Custom** button takes a name, a URL, and a color. Your provider joins every dropdown and opens in the fourth panel, where you can read it.
 - **Copy a whole panel.** The copy button takes all the text and images in a panel, ready to paste into another agent or a document.
 - **Close what you do not need.** Every panel has a close button in its header. Closed panels stay out of sends, and the rest grow to fill the space.
 
@@ -25,13 +25,13 @@ Multichat Pro is a browser workspace for working with several AI chats at once. 
 | Provider | Opens as | Notes |
 | --- | --- | --- |
 | Muse | Default panel | muse.ai conversations |
-| Dot | Default panel | Found on its own; paste the exact Dot URL only if you want a specific one |
+| Dot | Default panel | Found on its own; paste its link only if you want a specific one |
 | ChatGPT | Extra panel | chatgpt.com conversations |
 | Claude | Extra panel | claude.ai conversations |
 | Gemini | Extra panel | gemini.google.com conversations |
 | DeepSeek | Extra panel | chat.deepseek.com conversations |
-| News | Extra panel | View-only, any news URL |
-| Custom | Your addition | View-only, any URL, your name and color |
+| News | Extra panel | Read-only, any news page |
+| Custom | Your addition | Read-only, any link, your name and color |
 
 ## Get started
 
@@ -42,12 +42,14 @@ Multichat Pro is a browser workspace for working with several AI chats at once. 
 
 Multichat Pro is distributed as an unpacked extension through GitHub Releases. It is not affiliated with Meta, Anthropic, OpenAI, Google, or DeepSeek, and it is not listed in the Chrome Web Store. For updates, replace the files in the same unpacked folder and reopen the workspace; it refreshes itself, and your browser keeps its saved settings.
 
-## Privacy and permissions
+## Privacy
 
-Chat destinations stay in this browser profile. Multichat Pro has no separate backend, and your prompts go only to the services in your open panels when you send. The extension needs access to the chat sites it drives so it can find their composers, display conversations, and copy panel content. Panels are always live: the workspace embeds each chat itself.
+Your chats stay in your browser. Multichat Pro has no server of its own, and your messages go only to the services in your open panels when you send. The extension needs access to those chat sites so it can show the chats, find their message boxes, and copy panel content.
 
-## Contributing
+## Help and problems
 
-If a chat will not bind, tell us your browser version, your Multichat Pro version, and the status word in that panel's header. **Do not post private chat URLs or screenshots that show conversation contents or account details.**
+If a panel will not connect, tell us your browser, your Multichat Pro version, and the status word in that panel's header. **Do not post private chat links or screenshots that show conversation contents or account details.**
 
-Run the binding regression tests with `node tests/auto-bind.test.mjs`. See [LICENSE](LICENSE) for licensing and the included Panelize attribution.
+---
+
+For developers: run the binding regression tests with `node tests/auto-bind.test.mjs`. See [LICENSE](LICENSE) for licensing and the included Panelize attribution.
