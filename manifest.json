@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Musedot",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "Send one prompt to the Muse, Dot, and ChatGPT conversations you select.",
   "permissions": [
     "scripting",
     "storage",
     "declarativeNetRequestWithHostAccess",
-    "webNavigation"
+    "webNavigation",
+    "clipboardWrite"
   ],
   "host_permissions": [
     "https://muse.ai/*",

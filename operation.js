@@ -40,6 +40,20 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
         : [document.querySelector('[role="log"][data-hatch-chat-column]')?.innerText ?? ""];
       return {text: lines.join("\n\n").trim().slice(-24000)};
     }
+    if (phase === "copy") {
+      // The panel copy button takes ALL text available in the panel:
+      // every message in the conversation, with none of the snapshot
+      // limits (no last-30 window, no 24,000 character cap).
+      const binding = globalThis.panelizeAgentBinding;
+      if (!binding || binding.signal.aborted || globalThis.panelizeBoundToken !== token || binding.title !== document.title)
+        throw Error("Conversation changed. Bind conversations again.");
+      const lines = dot
+        ? [...document.querySelectorAll("article[data-message-id] .message-content")].map(node => node.innerText)
+        : gpt
+        ? [...document.querySelectorAll("article[data-message-id]")].map(node => node.innerText)
+        : [document.querySelector('[role="log"][data-hatch-chat-column]')?.innerText ?? ""];
+      return {text: lines.join("\n\n").trim()};
+    }
     if (phase === "list") {
       // The Muse panel dropdown is filled from the conversation links in
       // the bound Muse page sidebar (his Muse chats and side chats).
