@@ -1135,7 +1135,14 @@ async function bindFrames() {
   let boundChanged = false;
   for (const route of routes) {
     const current = bound.find(b => b.name === route.name);
-    if (current && current.documentId === route.documentId) continue;
+    if (current && current.documentId === route.documentId) {
+      // Same frame document: keep the binding only while it is truly
+      // healthy. A stale in-page binding rebinds alone (autorecover,
+      // Gev 1.32.0) instead of failing the next send.
+      let healthy = false;
+      try { healthy = await step(current, "health"); } catch { healthy = false; }
+      if (healthy) continue;
+    }
     if (await all([route], "bind")) {
       bound = [...bound.filter(b => b.name !== route.name), route];
       boundChanged = true;
@@ -1249,7 +1256,12 @@ action("tile",async()=>{
 action("send",async()=>{
   const prompt=$("prompt").value;
   if(!prompt.trim())throw Error("Enter a prompt");
-  const checks = await Promise.allSettled(bound.map(route => step(route,"inspect",prompt)));
+  let checks = await Promise.allSettled(bound.map(route => step(route,"inspect",prompt)));
+  if (checks.some(result => result.status === "rejected" && /changed|Bind .* again/i.test(result.reason?.message ?? ""))) {
+    show("Workspace","A panel went stale. Rebinding it and retrying.");
+    await bindFrames();
+    checks = await Promise.allSettled(bound.map(route => step(route,"inspect",prompt)));
+  }
   const failures = checks.filter(result => result.status === "rejected");
   if (failures.length) {
     checks.forEach((result,index) => {

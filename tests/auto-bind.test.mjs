@@ -56,6 +56,25 @@ embedGptLate.frames([{parentFrameId:0,documentId:'m1',url:muse},{parentFrameId:0
 await embedGptLate.timer();assert.equal(count(embedGptLate,'bind'),3);assert.equal(embedGptLate.a.bound().length,3);
 for (const x of [embed,duplicate,stale,fresh,placeholder,slow,embedGpt,embedGptLate,embedP4,embedP4Home]) assert(!x.calls.some(c=>c[0]==='script'&&['prepare','verify','send'].includes(c[1])));
 const operate=new Function(operation.replace('export function operate','function operate')+'\nreturn operate')();
+// Title drift must never rot a binding (1.32.0): Muse titles carry a
+// shifting unread count, and ChatGPT retitles chats. Identity is the
+// URL, the token and the bound editor alone.
+{
+  const ed = {value:'', innerText:'', checkVisibility:()=>true, getBoundingClientRect:()=>({width:50}), disabled:false, readOnly:false, focus(){}};
+  globalThis.window = {addEventListener(){}};
+  globalThis.location = {href:muse};
+  globalThis.document = {title:'(2) Chat - Riel', querySelectorAll:()=>[ed]};
+  assert.equal(operate('Muse',muse,'bind','mtok',''),'Bound');
+  globalThis.document.title = '(7) Chat - Riel';
+  assert.equal(operate('Muse',muse,'health','mtok','').healthy,true);
+  assert.equal(operate('Muse',muse,'inspect','mtok','hello'),'Ready');
+  globalThis.location = {href:gpt};
+  globalThis.document = {title:'First title', querySelectorAll:()=>[ed]};
+  assert.equal(operate('ChatGPT',gpt,'bind','gtok2',''),'Bound');
+  globalThis.document.title = 'Retitled by the model';
+  assert.equal(operate('ChatGPT',gpt,'health','gtok2','').healthy,true);
+  assert.equal(operate('ChatGPT',gpt,'inspect','gtok2','hello'),'Ready');
+}
 globalThis.location={href:dot};
 const fixture={checkVisibility:()=>true,getBoundingClientRect:()=>({width:50})};
 globalThis.document={title:'Dot',querySelectorAll:()=>[fixture]};
