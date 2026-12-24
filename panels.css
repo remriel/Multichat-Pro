@@ -39,8 +39,7 @@ button { min-block-size: 30px; padding: 3px 8px; white-space: nowrap; }
 .live-toggle { display: flex; align-items: center; white-space: nowrap; cursor: pointer; min-block-size: 30px; }
 .live-toggle input { margin: 0 4px 0 2px; accent-color: var(--lime); }
 #main-content { min-inline-size: 0; min-block-size: 0; }
-#panel-grid { block-size: 100%; display: grid; gap: 1px; grid-template: minmax(0,1fr) / repeat(3,minmax(0,1fr)); background: var(--rule); }
-#app:not([data-panel="both"]) #panel-grid { grid-template-columns: minmax(0,1fr); }
+#panel-grid { block-size: 100%; display: grid; gap: 1px; grid-template-rows: minmax(0,1fr); grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); background: var(--rule); }
 .panel-item { min-inline-size: 0; min-block-size: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--paper); --provider: var(--muse); }
 .panel-item[data-provider="exrem"] { --provider: var(--exrem); }
 .panel-item[data-provider="chatgpt"] { --provider: var(--chatgpt); }
@@ -48,7 +47,6 @@ button { min-block-size: 30px; padding: 3px 8px; white-space: nowrap; }
 .panel-picker #panel4-add { display: grid; place-items: center; }
 .panel-picker #panel4-add .material-symbols-outlined { font-size: 18px; }
 #app:not([data-panel4="on"]) .panel-item[data-provider="panel4"] { display: none; }
-#app[data-panel4="on"][data-panel="both"] #panel-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .panel-header { min-inline-size: 0; display: flex; align-items: center; gap: 5px; padding: 3px 5px; border-bottom: 1px solid var(--rule); background: var(--bar); }
 .panel-provider-name { font: 700 13px/1 system-ui, sans-serif; margin: 0 2px; color: var(--provider); white-space: nowrap; }
 #muse, #dot, #chatgpt, #prompt { background: var(--field); padding: 4px 6px; }
