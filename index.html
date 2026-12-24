@@ -27,14 +27,12 @@
     <div class="toolbar-actions">
       <span class="setup-wrap">
         <button type="button" id="setup-button" class="icon-btn" title="Choose a panel setup" aria-label="Choose a panel setup" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg></button>
-        <span id="setup-menu" hidden role="menu" aria-label="Panel setups">
-          <button type="button" data-setup="pair">Muse + Dot</button>
-          <button type="button" data-setup="trio-gpt">Muse + Dot + ChatGPT</button>
-          <button type="button" data-setup="trio-extra">Muse + Dot + Extra panel</button>
-          <button type="button" data-setup="all">All panels</button>
-          <button type="button" data-setup="muse">Muse only</button>
-          <button type="button" data-setup="dot">Dot only</button>
-          <button type="button" data-setup="gpt">ChatGPT only</button>
+        <span id="setup-menu" hidden role="menu" aria-label="Select layout">
+          <button type="button" class="layout-tile" data-layout-choice="1x1"><span class="tile-bars"><i></i></span>1x1</button>
+          <button type="button" class="layout-tile" data-layout-choice="1x2"><span class="tile-bars"><i></i><i></i></span>1x2</button>
+          <button type="button" class="layout-tile" data-layout-choice="1x3"><span class="tile-bars"><i></i><i></i><i></i></span>1x3</button>
+          <button type="button" class="layout-tile" data-layout-choice="1x4"><span class="tile-bars"><i></i><i></i><i></i><i></i></span>1x4</button>
+          <button type="button" class="layout-tile" data-layout-choice="2x2"><span class="tile-bars grid"><i></i><i></i><i></i><i></i></span>2x2</button>
         </span>
       </span>
       <label class="live-toggle"><input id="embedded" type="checkbox"> Live<span class="wide-label"> panels</span></label>
