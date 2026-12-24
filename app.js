@@ -15,6 +15,8 @@ const isGeminiChatUrl = url => /^https:\/\/gemini\.google\.com\/app\/[A-Za-z0-9_
 const GEMINI_HOME = "https://gemini.google.com/app";
 const isDeepseekChatUrl = url => /^https:\/\/chat\.deepseek\.com\/a\/chat\/s\/[A-Za-z0-9_-]+$/.test(url ?? "");
 const DEEPSEEK_HOME = "https://chat.deepseek.com/a/chat";
+const isClaudeAiChatUrl = url => /^https:\/\/claude\.ai\/chat\/[A-Za-z0-9-]+$/.test(url ?? "");
+const CLAUDEAI_HOME = "https://claude.ai/new";
 for (const id of ["muse","dot"]) $(id).oninput=()=>{ settingsDirty=true; pendingFrameBind=null; reset(); };
 import {operate} from "./operation.js";
 const isDotTitle = title => /^(?:Exrem|Dot)$/i.test(title ?? "");
@@ -37,7 +39,7 @@ $("dot").value = agentDotUrl || "";
 // name, a URL, and a color, stored under customProviders. They join
 // every provider dropdown as "custom:<id>" and load in panel four.
 let customProviders = Array.isArray(savedCustoms) ? savedCustoms.filter(c => c?.id && c?.url && c?.name) : [];
-let panel4Provider = ["chatgpt", "Muse", "dot", "news", "gemini", "deepseek"].includes(savedP4Provider) || customProviders.some(c => "custom:" + c.id === savedP4Provider) ? savedP4Provider : "chatgpt";
+let panel4Provider = ["chatgpt", "Muse", "dot", "news", "gemini", "deepseek", "claude"].includes(savedP4Provider) || customProviders.some(c => "custom:" + c.id === savedP4Provider) ? savedP4Provider : "chatgpt";
 let panel4Visible = savedP4Visible === true;
 $("panel4-provider").value = panel4Provider;
 $("panel4-dot").value = agentDotUrl2 || "";
@@ -59,7 +61,7 @@ function applyPanel4Chrome() {
   $("view-panel4").hidden = panel4Provider === "news" || p4Custom;
   const p4Select = $("panel4-provider");
   if (p4Select?.dataset) p4Select.dataset.provider = panel4Provider;
-  const p4Colors = {chatgpt: "#6fe3b4", Muse: "#ff9bc8", gemini: "#8ab4ff", deepseek: "#6f7dff", dot: "#cbb2ff", news: "#9e9e9e"};
+  const p4Colors = {chatgpt: "#6fe3b4", Muse: "#ff9bc8", gemini: "#8ab4ff", deepseek: "#6f7dff", dot: "#cbb2ff", news: "#9e9e9e", claude: "#d97757"};
   const p4Color = p4Custom ? (customProviders.find(c => "custom:" + c.id === panel4Provider)?.color ?? "#8ab4ff") : (p4Colors[panel4Provider] ?? "#6fe3b4");
   const p4Section = $("panel-section-panel4");
   if (p4Section?.style?.setProperty) p4Section.style.setProperty("--provider", p4Color);
@@ -444,6 +446,43 @@ async function populateDeepseekSelect(selectEl, savedKey, historyKey, routeName)
     if (wanted && byUrl.has(wanted)) selectEl.value = wanted;
   } catch {}
 }
+async function populateClaudeAiSelect(selectEl, savedKey, historyKey, routeName) {
+  if (!$("embedded").checked) return;
+  try {
+    const stored = await chrome.storage.local.get([savedKey, historyKey]);
+    const saved = stored[savedKey];
+    const history = stored[historyKey] ?? [];
+    const byUrl = new Map();
+    for (const item of history) {
+      if (item?.url && !byUrl.has(item.url)) byUrl.set(item.url, item.title || item.url);
+    }
+    const route = bound.find(r => r.name === routeName);
+    if (route) {
+      try {
+        const result = await step(route, "list");
+        for (const chat of result?.chats ?? []) {
+          if (chat?.url && !byUrl.has(chat.url)) byUrl.set(chat.url, chat.title || chat.url);
+        }
+        if (result?.current?.url) {
+          if (!byUrl.has(result.current.url)) byUrl.set(result.current.url, result.current.title || result.current.url);
+          void recordHistory(historyKey, result.current);
+        }
+      } catch {}
+    }
+    const tabs = (await chrome.tabs.query({url: "https://claude.ai/*"})).filter(tab => isClaudeAiChatUrl(tab.url));
+    for (const tab of tabs) {
+      if (tab.url && !byUrl.has(tab.url)) byUrl.set(tab.url, tab.title || tab.url);
+    }
+    if (saved?.url && saved.url !== CLAUDEAI_HOME && !byUrl.has(saved.url)) {
+      byUrl.set(saved.url, saved.title || "Saved Claude conversation");
+    }
+    const current = selectEl.value;
+    selectEl.replaceChildren(new Option("Choose a Claude conversation", ""));
+    for (const [url, title] of byUrl) selectEl.add(new Option(title, url));
+    const wanted = current && byUrl.has(current) ? current : saved?.url;
+    if (wanted && byUrl.has(wanted)) selectEl.value = wanted;
+  } catch {}
+}
 async function populatePanel4Select() {
   if (!panel4Visible || !$("embedded").checked) return;
   try {
@@ -455,6 +494,8 @@ async function populatePanel4Select() {
       await populateGeminiSelect($("panel4"), "rememberedGemini", "geminiChatHistory", "Panel4");
     } else if (panel4Provider === "deepseek") {
       await populateDeepseekSelect($("panel4"), "rememberedDeepseek", "deepseekChatHistory", "Panel4");
+    } else if (panel4Provider === "claude") {
+      await populateClaudeAiSelect($("panel4"), "rememberedClaudeAi", "claudeAiHistory", "Panel4");
     }
   } catch {}
 }
@@ -490,6 +531,14 @@ $("panel4").addEventListener("change", () => {
       const title = $("panel4").selectedOptions?.[0]?.textContent ?? "";
       await chrome.storage.local.set({rememberedDeepseek:{url, ...(title ? {title} : {})}});
       void recordHistory("deepseekChatHistory", {url, title: title || "DeepSeek conversation"});
+      await bindFrames();
+    } else if (panel4Provider === "claude") {
+      const url = $("panel4").value;
+      if (!url) return;
+      if (!isClaudeAiChatUrl(url) && url !== CLAUDEAI_HOME) throw Error("Select a Claude conversation");
+      const title = $("panel4").selectedOptions?.[0]?.textContent ?? "";
+      await chrome.storage.local.set({rememberedClaudeAi:{url, ...(title ? {title} : {})}});
+      void recordHistory("claudeAiHistory", {url, title: title || "Claude conversation"});
       await bindFrames();
     }
   });
@@ -566,10 +615,24 @@ async function syncDeepseekMemory() {
     void recordHistory("deepseekChatHistory", {url: frame.url, title: "DeepSeek conversation"});
   } catch {}
 }
+async function syncClaudeAiMemory() {
+  const route = bound.find(r => r.name === "Panel4" && r.slot === "claudeai");
+  if (!$("embedded").checked || !route) return;
+  try {
+    const frame = await frameForRoute(route);
+    if (!frame || !isClaudeAiChatUrl(frame.url)) return;
+    const saved = (await chrome.storage.local.get("rememberedClaudeAi")).rememberedClaudeAi;
+    if (saved?.url !== frame.url) {
+      await chrome.storage.local.set({rememberedClaudeAi: {url: frame.url}});
+    }
+    void recordHistory("claudeAiHistory", {url: frame.url, title: "Claude conversation"});
+  } catch {}
+}
 chrome.webNavigation?.onCommitted?.addListener(details => {
   if (details.tabId && isChatgptChatUrl(details.url)) void syncChatgptMemory();
   if (details.tabId && isGeminiChatUrl(details.url)) void syncGeminiMemory();
   if (details.tabId && isDeepseekChatUrl(details.url)) void syncDeepseekMemory();
+  if (details.tabId && isClaudeAiChatUrl(details.url)) void syncClaudeAiMemory();
 });
 // The Muse panels remember their last chat the same way. Muse side
 // chats live at muse.ai/thread/<id> and the main chat at muse.ai/; he
@@ -897,12 +960,14 @@ async function saveRouteMemory(route, savedClaude2 = null) {
     await chrome.storage.local.set({rememberedGemini:{url:route.url}});
   } else if (route.name === "Panel4" && route.slot === "deepseek" && isDeepseekChatUrl(route.url)) {
     await chrome.storage.local.set({rememberedDeepseek:{url:route.url}});
+  } else if (route.name === "Panel4" && route.slot === "claudeai" && isClaudeAiChatUrl(route.url)) {
+    await chrome.storage.local.set({rememberedClaudeAi:{url:route.url}});
   }
 }
 
 async function bindFrames() {
   showLivePanels(true);
-  const {rememberedMuse: saved, rememberedChatgpt: savedGpt, rememberedChatgpt2: savedGpt2, rememberedClaude2: savedClaude2, rememberedGemini: savedGem, rememberedDeepseek: savedDsk} = await chrome.storage.local.get(["rememberedMuse","rememberedChatgpt","rememberedChatgpt2","rememberedClaude2","rememberedGemini","rememberedDeepseek"]);
+  const {rememberedMuse: saved, rememberedChatgpt: savedGpt, rememberedChatgpt2: savedGpt2, rememberedClaude2: savedClaude2, rememberedGemini: savedGem, rememberedDeepseek: savedDsk, rememberedClaudeAi: savedClaAi} = await chrome.storage.local.get(["rememberedMuse","rememberedChatgpt","rememberedChatgpt2","rememberedClaude2","rememberedGemini","rememberedDeepseek","rememberedClaudeAi"]);
   const muse = new URL(saved?.url ?? "https://muse.ai/");
   if (muse.origin !== "https://muse.ai") throw Error("Saved Muse URL is invalid.");
   let dot = $("dot").value.trim();
@@ -945,6 +1010,8 @@ async function bindFrames() {
       definitions.push({name:"Panel4", url:isGeminiChatUrl(savedGem?.url) ? new URL(savedGem.url).href : GEMINI_HOME, operateName:"Gemini", homeOk:true, matchPrefix:GEMINI_HOME, slot:"gemini"});
     } else if (panel4Provider === "deepseek") {
       definitions.push({name:"Panel4", url:isDeepseekChatUrl(savedDsk?.url) ? new URL(savedDsk.url).href : DEEPSEEK_HOME, operateName:"DeepSeek", homeOk:true, matchPrefix:DEEPSEEK_HOME, slot:"deepseek"});
+    } else if (panel4Provider === "claude") {
+      definitions.push({name:"Panel4", url:isClaudeAiChatUrl(savedClaAi?.url) ? new URL(savedClaAi.url).href : CLAUDEAI_HOME, operateName:"Claude", homeOk:true, claudeAi:true, slot:"claudeai"});
     } else if (panel4Provider.startsWith("custom:")) {
       const custom = customProviders.find(c => "custom:" + c.id === panel4Provider);
       if (custom) definitions.push({name:"Panel4", url:custom.url, operateName:null, viewOnly:true, viewLabel:custom.name, slot:"custom"});
@@ -1014,6 +1081,10 @@ async function bindFrames() {
     }
     if (def.homeOk && def.matchPrefix) {
       const cand = pool.filter(frame=>frame.url === def.matchPrefix || frame.url.startsWith(def.matchPrefix + "/"));
+      if (cand.length >= 1) return cand[0];
+    }
+    if (def.homeOk && def.claudeAi) {
+      const cand = pool.filter(frame=>frame.url === def.url || isClaudeAiChatUrl(frame.url));
       if (cand.length >= 1) return cand[0];
     }
     return null;
@@ -1225,6 +1296,7 @@ async function checkBindings() {
     await syncMuseMemory();
     await syncGeminiMemory();
     await syncDeepseekMemory();
+    await syncClaudeAiMemory();
     const snapshot = [...bound];
     if (snapshot.length >= 2) {
       const results = await Promise.allSettled(snapshot.map(route => step(route,"health")));

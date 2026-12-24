@@ -19,7 +19,7 @@
       <button type="button" data-layout="exrem" aria-pressed="false">Dot</button>
       <button type="button" data-layout="chatgpt" aria-pressed="false">ChatGPT</button>
       <button type="button" id="panel4-add" aria-pressed="false" title="Show the fourth panel" aria-label="Show or hide the fourth panel"><span class="material-symbols-outlined" id="panel4-add-icon" aria-hidden="true">add</span></button>
-      <button type="button" id="shortcut-claude" class="provider-shortcut" data-shortcut-provider="Muse" title="Open a Muse panel">Claude</button>
+      <button type="button" id="shortcut-claude" class="provider-shortcut" data-shortcut-provider="claude" title="Open a Muse panel">Claude</button>
       <button type="button" id="shortcut-gemini" class="provider-shortcut" data-shortcut-provider="gemini" title="Open a Gemini panel">Gemini</button>
       <button type="button" id="shortcut-deepseek" class="provider-shortcut" data-shortcut-provider="deepseek" title="Open a DeepSeek panel">DeepSeek</button>
       <button type="button" id="custom-add" class="provider-shortcut" title="Add a custom provider by URL">+ Custom</button>
@@ -43,7 +43,8 @@
       <section class="panel-item" id="panel-section-muse" data-provider="muse" aria-label="Muse">
         <header class="panel-header">
           <select id="muse-provider" class="panel-provider-select" aria-label="Choose a provider to open instead of Muse" title="Choose a provider to open instead of Muse">
-            <option value="Muse" class="opt-claude" selected>Claude</option>
+            <option value="Muse" class="opt-muse" selected>Muse</option>
+            <option value="claude" class="opt-claude">Claude</option>
             <option value="dot" class="opt-dot">Dot</option>
             <option value="chatgpt" class="opt-chatgpt">ChatGPT</option>
             <option value="gemini" class="opt-gemini">Gemini</option>
@@ -63,7 +64,8 @@
         <header class="panel-header">
           <select id="exrem-provider" class="panel-provider-select" aria-label="Choose a provider to open instead of Dot" title="Choose a provider to open instead of Dot">
             <option value="dot" class="opt-dot" selected>Dot</option>
-            <option value="Muse" class="opt-claude">Claude</option>
+            <option value="Muse" class="opt-muse">Muse</option>
+            <option value="claude" class="opt-claude">Claude</option>
             <option value="chatgpt" class="opt-chatgpt">ChatGPT</option>
             <option value="gemini" class="opt-gemini">Gemini</option>
             <option value="deepseek" class="opt-deepseek">DeepSeek</option>
@@ -81,7 +83,8 @@
         <header class="panel-header">
           <select id="chatgpt-provider" class="panel-provider-select" aria-label="Choose a provider to open instead of ChatGPT" title="Choose a provider to open instead of ChatGPT">
             <option value="chatgpt" class="opt-chatgpt" selected>ChatGPT</option>
-            <option value="Muse" class="opt-claude">Claude</option>
+            <option value="Muse" class="opt-muse">Muse</option>
+            <option value="claude" class="opt-claude">Claude</option>
             <option value="gemini" class="opt-gemini">Gemini</option>
             <option value="deepseek" class="opt-deepseek">DeepSeek</option>
             <option value="dot" class="opt-dot">Dot</option>
@@ -100,7 +103,8 @@
         <header class="panel-header">
           <select id="panel4-provider" class="panel-provider-select" aria-label="Choose the fourth panel provider" title="Choose the fourth panel provider">
             <option value="chatgpt" class="opt-chatgpt">ChatGPT</option>
-            <option value="Muse" class="opt-claude">Claude</option>
+            <option value="Muse" class="opt-muse">Muse</option>
+            <option value="claude" class="opt-claude">Claude</option>
             <option value="gemini" class="opt-gemini">Gemini</option>
             <option value="deepseek" class="opt-deepseek">DeepSeek</option>
             <option value="dot" class="opt-dot">Dot</option>

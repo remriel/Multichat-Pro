@@ -5,7 +5,8 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
     const gpt = name === "ChatGPT";
     const gem = name === "Gemini";
     const dsk = name === "DeepSeek";
-    const chat = dot || gpt || gem || dsk;
+    const cla = name === "Claude";
+    const chat = dot || gpt || gem || dsk || cla;
     if (location.href !== path) throw Error("Destination changed");
     const url = new URL(path);
     if (dot && (url.origin !== "https://chatgpt.com" || !/^\/dots\/[A-Za-z0-9~_-]+$/.test(url.pathname) || !/^(?:Exrem|Dot)$/i.test(document.title))) throw Error("Dot identity changed");
@@ -16,6 +17,9 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
     // DeepSeek conversations live under /a/chat, one chat at
     // /a/chat/s/<id>. URL identity only, like Gemini.
     if (dsk && (url.origin !== "https://chat.deepseek.com" || !/^\/a\/chat(\/s\/[A-Za-z0-9_-]+)?$/.test(url.pathname))) throw Error("DeepSeek identity changed");
+    // Claude means claude.ai (Gev, 1.20.0), not muse.ai. A chat is
+    // /chat/<id>; a new chat is /new. URL identity only.
+    if (cla && (url.origin !== "https://claude.ai" || !/^(\/chat\/[A-Za-z0-9-]+|\/new)$/.test(url.pathname))) throw Error("Claude identity changed");
     // A regular ChatGPT chat is identified by its /c/ URL alone. Titles
     // drift as a conversation loads or is renamed, so no title is required.
     // The ChatGPT home page (a new chat) is also a valid destination.
@@ -36,6 +40,10 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
       if (dsk) {
         const preferred = [...document.querySelectorAll('textarea#chat-input, textarea[placeholder="Message DeepSeek"]')];
         return preferred.length ? preferred : [...document.querySelectorAll('textarea')];
+      }
+      if (cla) {
+        const preferred = [...document.querySelectorAll('div[contenteditable="true"][aria-label="Write your prompt to Claude"]')];
+        return preferred.length ? preferred : [...document.querySelectorAll('.ProseMirror[contenteditable="true"]')];
       }
       return [...document.querySelectorAll(dot ? '[contenteditable=true][aria-label="Message"]' : 'textarea[aria-label="Message"]')];
     };
@@ -58,6 +66,8 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
         ? [...document.querySelectorAll("user-query, model-response")].slice(-30).map(node => node.innerText)
         : dsk
         ? [...document.querySelectorAll(".ds-message")].slice(-30).map(node => node.innerText)
+        : cla
+        ? [...document.querySelectorAll('[data-testid="user-message"], [data-testid="assistant-message"]')].slice(-30).map(node => node.innerText)
         : [document.querySelector('[role="log"][data-hatch-chat-column]')?.innerText ?? ""];
       return {text: lines.join("\n\n").trim().slice(-24000)};
     }
@@ -78,6 +88,8 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
         ? [...document.querySelectorAll("user-query, model-response")]
         : dsk
         ? [...document.querySelectorAll(".ds-message")]
+        : cla
+        ? [...document.querySelectorAll('[data-testid="user-message"], [data-testid="assistant-message"]')]
         : [document.querySelector('[role="log"][data-hatch-chat-column]')].filter(Boolean);
       const text = blocks.map(node => node.innerText ?? "").join("\n\n").trim();
       let images = 0;
@@ -171,6 +183,19 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
         if (/^\/a\/chat\/s\/[A-Za-z0-9_-]+$/.test(new URL(location.href).pathname))
           currentDsk = {url: location.href, title: document.title || "DeepSeek conversation"};
         return {chats: [...seenDsk].map(([url, title]) => ({url, title})).slice(0, 60), current: currentDsk};
+      }
+      if (name === "Claude") {
+        const seenCla = new Map();
+        for (const a of document.querySelectorAll('a[href^="/chat/"]')) {
+          const u = new URL(a.getAttribute("href"), location.href);
+          if (u.origin !== "https://claude.ai" || !/^\/chat\/[A-Za-z0-9-]+$/.test(u.pathname)) continue;
+          const t = (a.innerText || "").trim().replace(/\s+/g, " ");
+          if (t && !seenCla.has(u.href)) seenCla.set(u.href, t);
+        }
+        let currentCla = null;
+        if (/^\/chat\/[A-Za-z0-9-]+$/.test(new URL(location.href).pathname))
+          currentCla = {url: location.href, title: document.title || "Claude conversation"};
+        return {chats: [...seenCla].map(([url, title]) => ({url, title})).slice(0, 60), current: currentCla};
       }
       const seen = new Map();
       for (const a of document.querySelectorAll('a[href^="/conversation/"], a[href^="/chat/"]')) {
