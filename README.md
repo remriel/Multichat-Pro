@@ -40,7 +40,7 @@ Multichat Pro is distributed as an unpacked extension through GitHub Releases. I
 
 ## Privacy and permissions
 
-Chat destinations stay in this browser profile. Multichat Pro has no separate backend, and your prompts go only to the services in your open panels when you click **Send all**. The extension needs access to the chat sites it drives so it can find their composers, display conversations, and copy panel content. **Live panels** adjusts framing headers only for the selected pages inside its own workspace; turn it off to use regular browser tabs instead.
+Chat destinations stay in this browser profile. Multichat Pro has no separate backend, and your prompts go only to the services in your open panels when you click **Send all**. The extension needs access to the chat sites it drives so it can find their composers, display conversations, and copy panel content. Panels are always live: the workspace embeds each chat and adjusts framing headers only for the pages inside it.
 
 ## Contributing
 

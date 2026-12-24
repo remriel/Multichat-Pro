@@ -28,8 +28,11 @@ const realMuseTitle = saved => {
   const title = saved?.title?.trim();
   return title && title !== "Muse" ? title : null;
 };
-const {agentDotUrl, embeddedPanels, panel4Provider: savedP4Provider, panel4Visible: savedP4Visible, agentDotUrl2, panel4NewsUrl, customProviders: savedCustoms} = await chrome.storage.local.get(["agentDotUrl", "embeddedPanels", "panel4Provider", "panel4Visible", "agentDotUrl2", "panel4NewsUrl", "customProviders"]);
-$("embedded").checked = embeddedPanels !== false;
+const {agentDotUrl, panel4Provider: savedP4Provider, panel4Visible: savedP4Visible, agentDotUrl2, panel4NewsUrl, customProviders: savedCustoms} = await chrome.storage.local.get(["agentDotUrl", "panel4Provider", "panel4Visible", "agentDotUrl2", "panel4NewsUrl", "customProviders"]);
+// Live panels are the only mode now (Gev, 1.24.0): the checkbox is
+// gone and embedded panels are always on. embeddedBox pins the old
+// toggle value so every bind path takes the live-panel route.
+const embeddedBox = {checked: true};
 $("dot").value = agentDotUrl || "";
 // The optional fourth panel: Gev shows or hides it, and picks what it
 // holds (a second ChatGPT, a second Muse, a second Dot, or a news
@@ -61,8 +64,8 @@ function applyPanel4Chrome() {
   $("view-panel4").hidden = panel4Provider === "news" || p4Custom;
   const p4Select = $("panel4-provider");
   if (p4Select?.dataset) p4Select.dataset.provider = panel4Provider;
-  const p4Colors = {chatgpt: "#6fe3b4", Muse: "#ff9bc8", gemini: "#8ab4ff", deepseek: "#6f7dff", dot: "#cbb2ff", news: "#9e9e9e", claude: "#d97757"};
-  const p4Color = p4Custom ? (customProviders.find(c => "custom:" + c.id === panel4Provider)?.color ?? "#8ab4ff") : (p4Colors[panel4Provider] ?? "#6fe3b4");
+  const p4Colors = {chatgpt: "#8fe3c0", Muse: "#ff9ec7", gemini: "#9ec2ff", deepseek: "#a5a0ff", dot: "#c9a7ff", news: "#b8aec4", claude: "#ffb38a"};
+  const p4Color = p4Custom ? (customProviders.find(c => "custom:" + c.id === panel4Provider)?.color ?? "#9ec2ff") : (p4Colors[panel4Provider] ?? "#6fe3b4");
   const p4Section = $("panel-section-panel4");
   if (p4Section?.style?.setProperty) p4Section.style.setProperty("--provider", p4Color);
   try { window.__multichatLayout?.rerender?.(); } catch {}
@@ -117,7 +120,7 @@ if (typeof document.addEventListener === "function") {
       for (const routeName of Object.keys(PANEL_SECTIONS)) {
         if (panelIsClosed(routeName)) unbindPanel(routeName);
       }
-      if ($("embedded").checked) await bindFrames();
+      if (embeddedBox.checked) await bindFrames();
       else if (!panelIsClosed("Muse") && !panelIsClosed("Exrem")) await detectAndBind();
     });
   });
@@ -179,7 +182,7 @@ async function runAction(fn) {
     finally {
       buttons.forEach(e=>e.disabled=false);
       for(const key of ["dry","send"]) $(key).disabled=!bound.length;
-      $("tile").disabled=!bound.length || $("embedded").checked;
+      $("tile").disabled=!bound.length || embeddedBox.checked;
       busy = false;
     }
 }
@@ -214,7 +217,7 @@ async function recordMuseHistory(entry) {
 let museDbRetryArmed = true;
 let gptDbRetryArmed = true;
 async function populateMuseSelect(selectEl, savedKey, routeName) {
-  if (!$("embedded").checked) return;
+  if (!embeddedBox.checked) return;
   try {
     const stored = await chrome.storage.local.get([savedKey, "museChatHistory"]);
     const saved = stored[savedKey];
@@ -426,7 +429,7 @@ $("custom-save")?.addEventListener?.("click", () => {
   void runAction(async () => {
     const name = $("custom-name").value.trim();
     const urlText = $("custom-url").value.trim();
-    const color = $("custom-color").value || "#8ab4ff";
+    const color = $("custom-color").value || "#9ec2ff";
     if (!name) throw Error("Give the custom provider a name");
     let parsed;
     try { parsed = new URL(urlText); } catch { throw Error("Give the custom provider a full URL"); }
@@ -442,7 +445,7 @@ $("custom-save")?.addEventListener?.("click", () => {
 });
 renderCustomOptions();
 async function populateGeminiSelect(selectEl, savedKey, historyKey, routeName) {
-  if (!$("embedded").checked) return;
+  if (!embeddedBox.checked) return;
   try {
     const stored = await chrome.storage.local.get([savedKey, historyKey]);
     const saved = stored[savedKey];
@@ -479,7 +482,7 @@ async function populateGeminiSelect(selectEl, savedKey, historyKey, routeName) {
   } catch {}
 }
 async function populateDeepseekSelect(selectEl, savedKey, historyKey, routeName) {
-  if (!$("embedded").checked) return;
+  if (!embeddedBox.checked) return;
   try {
     const stored = await chrome.storage.local.get([savedKey, historyKey]);
     const saved = stored[savedKey];
@@ -516,7 +519,7 @@ async function populateDeepseekSelect(selectEl, savedKey, historyKey, routeName)
   } catch {}
 }
 async function populateClaudeAiSelect(selectEl, savedKey, historyKey, routeName) {
-  if (!$("embedded").checked) return;
+  if (!embeddedBox.checked) return;
   try {
     const stored = await chrome.storage.local.get([savedKey, historyKey]);
     const saved = stored[savedKey];
@@ -553,7 +556,7 @@ async function populateClaudeAiSelect(selectEl, savedKey, historyKey, routeName)
   } catch {}
 }
 async function populatePanel4Select() {
-  if (!panel4Visible || !$("embedded").checked) return;
+  if (!panel4Visible || !embeddedBox.checked) return;
   try {
     if (panel4Provider === "chatgpt") {
       await populateChatgptSelect($("panel4"), "rememberedChatgpt2", "chatgptChatHistory2", "Panel4");
@@ -569,7 +572,7 @@ async function populatePanel4Select() {
   } catch {}
 }
 $("panel4").addEventListener("change", () => {
-  if (!$("embedded").checked) return;
+  if (!embeddedBox.checked) return;
   void runAction(async () => {
     if (panel4Provider === "chatgpt") {
       const url = $("panel4").value;
@@ -613,7 +616,7 @@ $("panel4").addEventListener("change", () => {
   });
 });
 $("muse").addEventListener("change", () => {
-  if (!$("embedded").checked) return;
+  if (!embeddedBox.checked) return;
   void runAction(async () => {
     const url = $("muse").value;
     if (!url) return;
@@ -636,7 +639,7 @@ async function frameForRoute(route) {
   return frames.find(f => f.documentId === route.documentId && !f.errorOccurred) ?? null;
 }
 async function syncRouteChatgpt(route, key, historyKey) {
-  if (!$("embedded").checked || !route) return;
+  if (!embeddedBox.checked || !route) return;
   try {
     const frame = await frameForRoute(route);
     if (!frame || !isChatgptChatUrl(frame.url)) return;
@@ -660,7 +663,7 @@ async function syncChatgptMemory() {
 // that address is saved for the next open.
 async function syncGeminiMemory() {
   const route = bound.find(r => r.name === "Panel4" && r.slot === "gemini");
-  if (!$("embedded").checked || !route) return;
+  if (!embeddedBox.checked || !route) return;
   try {
     const frame = await frameForRoute(route);
     if (!frame || !isGeminiChatUrl(frame.url)) return;
@@ -673,7 +676,7 @@ async function syncGeminiMemory() {
 }
 async function syncDeepseekMemory() {
   const route = bound.find(r => r.name === "Panel4" && r.slot === "deepseek");
-  if (!$("embedded").checked || !route) return;
+  if (!embeddedBox.checked || !route) return;
   try {
     const frame = await frameForRoute(route);
     if (!frame || !isDeepseekChatUrl(frame.url)) return;
@@ -686,7 +689,7 @@ async function syncDeepseekMemory() {
 }
 async function syncClaudeAiMemory() {
   const route = bound.find(r => r.name === "Panel4" && r.slot === "claudeai");
-  if (!$("embedded").checked || !route) return;
+  if (!embeddedBox.checked || !route) return;
   try {
     const frame = await frameForRoute(route);
     if (!frame || !isClaudeAiChatUrl(frame.url)) return;
@@ -716,7 +719,7 @@ const isMuseChatUrl = url => {
   } catch { return false; }
 };
 async function syncRouteClaude(route, key, candidateId) {
-  if (!$("embedded").checked || !route) return;
+  if (!embeddedBox.checked || !route) return;
   try {
     const frame = await frameForRoute(route);
     if (!frame || !isMuseChatUrl(frame.url)) return;
@@ -741,7 +744,7 @@ async function syncMuseMemory() {
 // tabs, and the saved chat. Picking one loads it into the panel and
 // saves it, like the Muse dropdown.
 async function populateChatgptSelect(selectEl, savedKey, historyKey, routeName) {
-  if (!$("embedded").checked) return;
+  if (!embeddedBox.checked) return;
   try {
     const stored = await chrome.storage.local.get([savedKey, historyKey]);
     const saved = stored[savedKey];
@@ -788,7 +791,7 @@ async function populateChatgptDropdown() {
   await populateChatgptSelect($("chatgpt"), "rememberedChatgpt", "chatgptChatHistory", "ChatGPT");
 }
 async function findChatgpt() {
-  if ($("embedded").checked) {
+  if (embeddedBox.checked) {
     await populateChatgptDropdown();
     return [];
   }
@@ -802,7 +805,7 @@ async function findChatgpt() {
   return tabs;
 }
 $("chatgpt").addEventListener("change", () => {
-  if (!$("embedded").checked) {
+  if (!embeddedBox.checked) {
     settingsDirty = true;
     pendingFrameBind = null;
     reset();
@@ -820,27 +823,22 @@ $("chatgpt").addEventListener("change", () => {
 });
 action("list", detectAndBind);
 action("list-chatgpt", detectAndBind);
-$("embedded").onchange = () => runAction(async () => {
-  pendingFrameBind=null;
-  await chrome.storage.local.set({embeddedPanels:$("embedded").checked});
-  reset();
-  await detectAndBind();
-});
+
 action("view",async()=>{
-  if ($("embedded").checked) return bindFrames();
+  if (embeddedBox.checked) return bindFrames();
   if(!$("muse").value) throw Error("Select a Muse tab");
   const t=await chrome.tabs.update(Number($("muse").value),{active:true});
   await chrome.windows.update(t.windowId,{focused:true});
 });
 action("view-chatgpt",async()=>{
-  if ($("embedded").checked) return bindFrames();
+  if (embeddedBox.checked) return bindFrames();
   if(!$("chatgpt").value) throw Error("Select a ChatGPT tab");
   const t=await chrome.tabs.update(Number($("chatgpt").value),{active:true});
   await chrome.windows.update(t.windowId,{focused:true});
 });
 action("list-panel4", detectAndBind);
 action("view-panel4",async()=>{
-  if ($("embedded").checked) return bindFrames();
+  if (embeddedBox.checked) return bindFrames();
 });
 // Copy body (1.12.0, per Gev; images added 1.13.0): every panel
 // header carries a copy button that copies ALL text and images
@@ -934,7 +932,7 @@ function exactDotUrl() {
   return url;
 }
 action("open-dot", async () => {
-  if ($("embedded").checked) return bindFrames();
+  if (embeddedBox.checked) return bindFrames();
   const url = exactDotUrl();
   const existing = (await chrome.tabs.query({url:"https://chatgpt.com/*"})).find(t=>t.url===url);
   if (existing) {
@@ -945,7 +943,7 @@ action("open-dot", async () => {
   }
 });
 async function bind(savedMuse = null, savedChatgpt = null) {
-  if ($("embedded").checked) return bindFrames();
+  if (embeddedBox.checked) return bindFrames();
   reset();
   const museClosed = panelIsClosed("Muse");
   const exremClosed = panelIsClosed("Exrem");
@@ -981,7 +979,7 @@ async function bind(savedMuse = null, savedChatgpt = null) {
   }
 }
 action("bind", async () => {
-  if ($("embedded").checked) pendingFrameBind=exactDotUrl();
+  if (embeddedBox.checked) pendingFrameBind=exactDotUrl();
   await bind();
 });
 
@@ -1234,7 +1232,7 @@ async function openInBackground(url) {
 }
 
 async function detectAndBind() {
-  if ($("embedded").checked) return bindFrames();
+  if (embeddedBox.checked) return bindFrames();
   // A closed required panel stays closed in tab mode too; the open
   // panels keep their existing routes instead of rebinding it.
   if (panelIsClosed("Muse") || panelIsClosed("Exrem")) return;
@@ -1331,7 +1329,7 @@ action("send",async()=>{
 
 
 async function refreshPanels() {
-  if ($("embedded").checked) return;
+  if (embeddedBox.checked) return;
   for (const route of bound) {
     const panel = $(route.name.toLowerCase()+"-thread");
     try {
@@ -1365,14 +1363,19 @@ async function checkBindings() {
   if (busy || checking || (settingsDirty && !pendingFrameBind) || document.activeElement === $("muse") || document.activeElement === $("dot") || document.activeElement === $("chatgpt") || document.activeElement === $("panel4") || document.activeElement === $("panel4-dot") || document.activeElement === $("panel4-news") || document.activeElement === $("panel4-provider")) return;
   checking = true;
   try {
-    if (pendingFrameBind && $("embedded").checked && pendingFrameBind === $("dot").value.trim()) {
+    if (pendingFrameBind && embeddedBox.checked && pendingFrameBind === $("dot").value.trim()) {
       await runAction(bindFrames);
       return;
     }
     const {agentDotUrl:savedDot, rememberedMuse:savedMuse, rememberedChatgpt:savedGpt} = await chrome.storage.local.get(["agentDotUrl","rememberedMuse","rememberedChatgpt"]);
     if (!savedMuse?.url || !savedDot || savedDot !== $("dot").value.trim()) return;
     if (busy || settingsDirty) return;
-    const chatgptPending = $("embedded").checked && !bound.some(route => route.name === "ChatGPT");
+    const chatgptPending = embeddedBox.checked && !bound.some(route => route.name === "ChatGPT");
+    // A fourth panel that missed its first bind window after a
+    // provider swap stays pending too, so the steady check retries
+    // it instead of leaving it waiting forever (found in 1.23.0
+    // verification: Gemini to Claude swap stuck on Waiting).
+    const panel4Pending = embeddedBox.checked && panel4Visible && panel4Provider !== "news" && !panel4Provider.startsWith("custom:") && !bound.some(route => route.name === "Panel4");
     await syncChatgptMemory();
     await syncMuseMemory();
     await syncGeminiMemory();
@@ -1383,7 +1386,7 @@ async function checkBindings() {
       const results = await Promise.allSettled(snapshot.map(route => routeLayoutHidden(route) ? true : step(route,"health")));
       if (busy || settingsDirty || snapshot.some((route,i) => bound[i] !== route)) return;
       if (results.every(result => result.status === "fulfilled" && result.value === true)) {
-        if (!chatgptPending) {
+        if (!chatgptPending && !panel4Pending) {
           refreshPanelDropdowns();
           await refreshPanels();
           return;
@@ -1413,7 +1416,7 @@ const STARTUP_FAST_ATTEMPTS = 40;
 const STARTUP_MAX_ATTEMPTS = 240;
 const bindingComplete = () =>
   ["Muse", "Exrem"].filter(name => !panelIsClosed(name)).every(name => bound.some(route => route.name === name)) &&
-  (!$("embedded").checked || panelIsClosed("ChatGPT") || bound.some(route => route.name === "ChatGPT"));
+  (!embeddedBox.checked || panelIsClosed("ChatGPT") || bound.some(route => route.name === "ChatGPT"));
 async function bindOnPageLoad(attempts = STARTUP_MAX_ATTEMPTS, elapsed = 0) {
   const saved = await chrome.storage.local.get(["rememberedMuse","rememberedChatgpt"]);
   if (settingsDirty || bindingComplete()) return;
