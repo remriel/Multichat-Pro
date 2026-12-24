@@ -41,18 +41,33 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
       return {text: lines.join("\n\n").trim().slice(-24000)};
     }
     if (phase === "copy") {
-      // The panel copy button takes ALL text available in the panel:
-      // every message in the conversation, with none of the snapshot
-      // limits (no last-30 window, no 24,000 character cap).
+      // The panel copy button takes ALL text and images available in
+      // the panel: every message in the conversation, with none of the
+      // snapshot limits (no last-30 window, no 24,000 character cap).
+      // Text goes out plain; the same blocks also go out as HTML with
+      // their images, so a paste into a rich editor keeps the images.
       const binding = globalThis.panelizeAgentBinding;
       if (!binding || binding.signal.aborted || globalThis.panelizeBoundToken !== token || binding.title !== document.title)
         throw Error("Conversation changed. Bind conversations again.");
-      const lines = dot
-        ? [...document.querySelectorAll("article[data-message-id] .message-content")].map(node => node.innerText)
+      const blocks = dot
+        ? [...document.querySelectorAll("article[data-message-id] .message-content")]
         : gpt
-        ? [...document.querySelectorAll("article[data-message-id]")].map(node => node.innerText)
-        : [document.querySelector('[role="log"][data-hatch-chat-column]')?.innerText ?? ""];
-      return {text: lines.join("\n\n").trim()};
+        ? [...document.querySelectorAll("article[data-message-id]")]
+        : [document.querySelector('[role="log"][data-hatch-chat-column]')].filter(Boolean);
+      const text = blocks.map(node => node.innerText ?? "").join("\n\n").trim();
+      let images = 0;
+      const htmlParts = blocks.map(node => {
+        const clone = node.cloneNode(true);
+        for (const img of clone.querySelectorAll("img")) {
+          images++;
+          try { img.src = img.src; img.removeAttribute("srcset"); } catch {}
+        }
+        for (const a of clone.querySelectorAll("a[href]")) {
+          try { a.href = a.href; } catch {}
+        }
+        return clone.outerHTML ?? "";
+      });
+      return {text, html: htmlParts.join("\n"), images};
     }
     if (phase === "list") {
       // The Muse panel dropdown is filled from the conversation links in

@@ -461,12 +461,13 @@ action("list-panel4", detectAndBind);
 action("view-panel4",async()=>{
   if ($("embedded").checked) return bindFrames();
 });
-// Copy body (1.12.0, per Gev): every panel header carries a copy
-// button that copies ALL text available in that panel to the
-// clipboard in one click, so he can paste it into other agents. The
-// text comes from the bound page itself through the copy phase (full
-// conversation, no snapshot limits); an unbound panel falls back to
-// the text already shown in its thread area.
+// Copy body (1.12.0, per Gev; images added 1.13.0): every panel
+// header carries a copy button that copies ALL text and images
+// available in that panel to the clipboard in one click, so he can
+// paste it into other agents. The content comes from the bound page
+// itself through the copy phase (full conversation, no snapshot
+// limits); an unbound panel falls back to the text already shown in
+// its thread area.
 async function copyTextToClipboard(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -484,14 +485,41 @@ async function copyTextToClipboard(text) {
     area.remove();
   }
 }
+async function copyRichToClipboard(text, html, images) {
+  // Rich copy first: the clipboard carries the plain text and the
+  // HTML together, so a paste into another agent keeps the images,
+  // and a paste into a plain field still gets the full text.
+  if (html && images > 0 && typeof ClipboardItem !== "undefined") {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/plain": new Blob([text], {type: "text/plain"}),
+        "text/html": new Blob([html], {type: "text/html"})
+      })]);
+      return true;
+    } catch {}
+  }
+  await copyTextToClipboard(text);
+  return false;
+}
 async function copyPanelBody(routeName, threadId) {
   const route = bound.find(r => r.name === routeName);
-  let text = "";
-  if (route) text = await step(route, "copy");
-  if (!text?.trim()) text = $(threadId)?.textContent ?? "";
+  let text = "", html = "", images = 0;
+  if (route) {
+    const result = await step(route, "copy");
+    text = result?.text ?? "";
+    html = result?.html ?? "";
+    images = result?.images ?? 0;
+  }
+  if (!text?.trim()) {
+    text = $(threadId)?.textContent ?? "";
+    html = "";
+    images = 0;
+  }
   if (!text?.trim()) throw Error("Nothing to copy in this panel yet");
-  await copyTextToClipboard(text);
-  show("Workspace", "Copied the full " + routeName + " panel text (" + text.length + " characters). Paste it anywhere.");
+  const rich = await copyRichToClipboard(text, html, images);
+  show("Workspace", "Copied the full " + routeName + " panel: " + text.length + " characters" +
+    (images ? " and " + images + " image" + (images === 1 ? "" : "s") + (rich ? "" : " (text only; the browser blocked rich copy)") : "") +
+    ". Paste it anywhere.");
 }
 action("muse-copy", () => copyPanelBody("Muse", "muse-thread"));
 action("exrem-copy", () => copyPanelBody("Exrem", "exrem-thread"));
@@ -504,7 +532,7 @@ async function step(route,phase,prompt="",replaceDraft=false) {
   if(!frame?.result) throw Error(frame?.error?.message || "Destination check failed");
   route.documentId=frame.documentId;
   if (phase === "snapshot") return frame.result.text;
-  if (phase === "copy") return frame.result.text;
+  if (phase === "copy") return frame.result;
   if (phase === "list") return frame.result;
   if (phase === "health") return frame.result.healthy === true;
   if (frame.result.conflict) {
