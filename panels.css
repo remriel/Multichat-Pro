@@ -13,6 +13,7 @@
   --chatgpt: #6fe3b4;
   --gemini: #8ab4ff;
   --deepseek: #6f7dff;
+  --claude: #d97757;
   --lime: #d9f46b;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -64,13 +65,14 @@ button { min-block-size: 30px; padding: 3px 8px; white-space: nowrap; }
 .panel-provider-select { font: 700 13px/1 system-ui, sans-serif; margin: 0 2px; color: var(--provider); background: transparent; border: 0; border-radius: 6px; cursor: pointer; padding: 3px 2px; max-inline-size: 150px; }
 .panel-provider-select option { font-weight: 600; color: #1b1721; }
 .panel-provider-select option.opt-claude { color: #c2512f; }
+.panel-provider-select option.opt-muse { color: #c2185b; }
 .panel-provider-select option.opt-chatgpt { color: #0e8a5f; }
 .panel-provider-select option.opt-gemini { color: #2b6cb0; }
 .panel-provider-select option.opt-deepseek { color: #3b4fd8; }
 .panel-provider-select option.opt-dot { color: #6b46c1; }
 .panel-provider-select option.opt-news { color: #555555; }
 .panel-picker .provider-shortcut { font: 600 12px/1 system-ui, sans-serif; background: transparent; border: 1px solid currentColor; border-radius: 999px; padding: 4px 10px; cursor: pointer; }
-#shortcut-claude { color: var(--muse); }
+#shortcut-claude { color: var(--claude); }
 #shortcut-gemini { color: var(--gemini); }
 #shortcut-deepseek { color: var(--deepseek); }
 #custom-add { color: var(--text); }
