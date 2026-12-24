@@ -71,6 +71,13 @@ button { min-block-size: 30px; padding: 3px 8px; white-space: nowrap; }
 #shortcut-claude { color: var(--muse); }
 #shortcut-gemini { color: var(--gemini); }
 #shortcut-deepseek { color: var(--deepseek); }
+#custom-add { color: var(--text); }
+#custom-form { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; background: var(--bar); border-bottom: 1px solid var(--rule); }
+#custom-form[hidden] { display: none; }
+#custom-form input { background: var(--field); color: var(--text); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 6px; }
+#custom-form input[type="color"] { padding: 0; inline-size: 36px; block-size: 26px; }
+#custom-list { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+#custom-list .custom-chip { font: 600 12px/1 system-ui, sans-serif; border: 1px solid currentColor; border-radius: 999px; padding: 3px 8px; background: transparent; cursor: pointer; }
 #muse, #dot, #chatgpt, #prompt { background: var(--field); padding: 4px 6px; }
 #muse, #dot, #chatgpt { min-block-size: 30px; flex: 1 1 0; }
 ::placeholder { color: var(--muted); }
