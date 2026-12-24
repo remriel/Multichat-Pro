@@ -52,6 +52,11 @@ function applyPanel4Chrome() {
   $("panel4-news").hidden = panel4Provider !== "news";
   $("list-panel4").hidden = panel4Provider === "news";
   $("view-panel4").hidden = panel4Provider === "news";
+  const p4Select = $("panel4-provider");
+  if (p4Select?.dataset) p4Select.dataset.provider = panel4Provider;
+  const p4Colors = {chatgpt: "#6fe3b4", Muse: "#ff9bc8", gemini: "#8ab4ff", deepseek: "#6f7dff", dot: "#cbb2ff", news: "#9e9e9e"};
+  const p4Section = $("panel-section-panel4");
+  if (p4Section?.style?.setProperty) p4Section.style.setProperty("--provider", p4Colors[panel4Provider] ?? "#6fe3b4");
 }
 applyPanel4Chrome();
 async function setPanel4Visible(next) {
@@ -250,6 +255,40 @@ function refreshPanelDropdowns() {
   void populateChatgptDropdown();
   void populatePanel4Select();
 }
+// One-call provider choice for the fourth panel, shared by the top
+// shortcut buttons and the ChatGPT header dropdown.
+async function choosePanel4Provider(value) {
+  panel4Provider = value;
+  $("panel4-provider").value = value;
+  await chrome.storage.local.set({panel4Provider: value});
+  applyPanel4Chrome();
+  if (panel4Visible) await bindFrames();
+}
+for (const shortcut of document.querySelectorAll("[data-shortcut-provider]")) {
+  shortcut.addEventListener("click", () => {
+    void runAction(async () => {
+      await choosePanel4Provider(shortcut.dataset.shortcutProvider);
+      if (!panel4Visible) await setPanel4Visible(true);
+    });
+  });
+}
+// The ChatGPT panel name is a provider dropdown (Gev, 1.16.0):
+// picking another provider opens it in the fourth panel and closes
+// ChatGPT, so the chosen provider takes ChatGPT's place on screen.
+// The close runs after this action ends, so the panels-changed
+// handler is not swallowed by the busy guard.
+$("chatgpt-provider")?.addEventListener?.("change", event => {
+  const value = event.target.value;
+  event.target.value = "chatgpt";
+  if (value === "chatgpt") return;
+  void (async () => {
+    await runAction(async () => {
+      await choosePanel4Provider(value);
+      if (!panel4Visible) await setPanel4Visible(true);
+    });
+    $("chatgpt-close")?.click();
+  })();
+});
 async function populateGeminiSelect(selectEl, savedKey, historyKey, routeName) {
   if (!$("embedded").checked) return;
   try {
