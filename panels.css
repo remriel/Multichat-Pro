@@ -31,8 +31,10 @@ button { min-block-size: 30px; padding: 3px 8px; white-space: nowrap; }
 .icon-btn { display: grid; place-items: center; padding: 0; inline-size: 30px; flex: 0 0 30px; }
 .material-symbols-outlined { font-family: "Material Symbols Outlined"; font-size: 18px; line-height: 1; font-weight: normal; font-style: normal; white-space: nowrap; font-feature-settings: "liga"; }
 #app { block-size: 100vh; block-size: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+@font-face { font-family: "Bebas Neue"; src: url("fonts/bebas-neue.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 #toolbar { min-block-size: 38px; display: flex; align-items: center; gap: 12px; padding: 3px 6px; border-bottom: 1px solid var(--rule); }
-.app-title { font-size: 14px; font-weight: 750; letter-spacing: -.025em; white-space: nowrap; }
+.app-logo { inline-size: 26px; block-size: 26px; border-radius: 6px; }
+.app-title { font-family: "Bebas Neue", system-ui, sans-serif; font-size: 21px; font-weight: 400; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
 .app-title span { color: var(--lime); }
 .panel-picker, .toolbar-actions, .input-actions { display: flex; align-items: center; gap: 4px; }
 .panel-picker button { border-color: transparent; color: var(--muted); }
