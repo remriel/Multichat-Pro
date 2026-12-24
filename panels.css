@@ -1,6 +1,6 @@
 :root {
   color-scheme: dark;
-  font: 14px/1.45 system-ui, "Segoe UI", sans-serif;
+  font: 14px/1.5 "Silkscreen", "Courier New", monospace;
   --canvas: #131017;
   --paper: #1b1721;
   --bar: #211b29;
@@ -33,12 +33,13 @@ button:enabled:hover { background: #392e45; }
 button, #muse, #dot, #chatgpt, #prompt { border: 1px solid var(--rule); border-radius: 5px; }
 button { min-block-size: 30px; padding: 3px 8px; white-space: nowrap; }
 .icon-btn { display: grid; place-items: center; padding: 0; inline-size: 30px; flex: 0 0 30px; }
-.material-symbols-outlined { font-family: "Material Symbols Outlined"; font-size: 18px; line-height: 1; font-weight: normal; font-style: normal; white-space: nowrap; font-feature-settings: "liga"; }
+.material-symbols-outlined { font-family: "Material Symbols Outlined", "Silkscreen", monospace; font-size: 18px; line-height: 1; font-weight: normal; font-style: normal; white-space: nowrap; font-feature-settings: "liga"; text-transform: uppercase; }
 #app { block-size: 100vh; block-size: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
-@font-face { font-family: "Bebas Neue"; src: url("fonts/bebas-neue.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Silkscreen"; src: url("fonts/silkscreen-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Silkscreen"; src: url("fonts/silkscreen-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 #toolbar { min-block-size: 38px; display: flex; align-items: center; gap: 12px; padding: 3px 6px; border-bottom: 1px solid var(--rule); }
-.app-logo { inline-size: 26px; block-size: 26px; border-radius: 6px; }
-.app-title { font-family: "Bebas Neue", system-ui, sans-serif; font-size: 21px; font-weight: 400; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+.app-logo { inline-size: 26px; block-size: 26px; border-radius: 0; image-rendering: pixelated; }
+.app-title { font-family: "Silkscreen", monospace; font-size: 17px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
 .app-title span { color: var(--lime); }
 .panel-picker, .toolbar-actions, .input-actions { display: flex; align-items: center; gap: 4px; }
 .panel-picker button { border-color: transparent; color: var(--muted); }
@@ -64,8 +65,8 @@ button { min-block-size: 30px; padding: 3px 8px; white-space: nowrap; }
 .panel-picker #panel4-add .material-symbols-outlined { font-size: 18px; }
 #app:not([data-panel4="on"]) .panel-item[data-provider="panel4"] { display: none; }
 .panel-header { min-inline-size: 0; display: flex; align-items: center; gap: 5px; padding: 3px 5px; border-bottom: 1px solid var(--rule); background: var(--bar); }
-.panel-provider-name { font: 700 13px/1 system-ui, sans-serif; margin: 0 2px; color: var(--provider); white-space: nowrap; }
-.panel-provider-select { font: 700 13px/1 system-ui, sans-serif; margin: 0 2px; color: var(--provider); background: transparent; border: 0; border-radius: 6px; cursor: pointer; padding: 3px 2px; max-inline-size: 150px; }
+.panel-provider-name { font: 700 13px/1 "Silkscreen", monospace; margin: 0 2px; color: var(--provider); white-space: nowrap; }
+.panel-provider-select { font: 700 13px/1 "Silkscreen", monospace; margin: 0 2px; color: var(--provider); background: transparent; border: 0; border-radius: 6px; cursor: pointer; padding: 3px 2px; max-inline-size: 150px; }
 .panel-provider-select option { font-weight: 600; color: #1b1721; }
 .panel-provider-select option.opt-claude { color: #c05f27; }
 .panel-provider-select option.opt-muse { color: #cf3d7e; }
@@ -105,7 +106,10 @@ button { min-block-size: 30px; padding: 3px 8px; white-space: nowrap; }
 
 /* 1.21.0 polish pass: hard edges, clear states, no soft SaaS blur.
    The provider color leads each panel; lime stays the action color. */
-#toolbar { background: var(--bar); box-shadow: inset 0 -2px var(--lime); }
+#toolbar { background: var(--bar); box-shadow: inset 0 -2px var(--lime); background-image: repeating-conic-gradient(#251b31 0% 25%, #211827 0% 50%); background-size: 8px 8px; }
+#input-bar { background-image: repeating-conic-gradient(#1d1626 0% 25%, #181320 0% 50%); background-size: 8px 8px; }
+.panel-picker button, .panel-picker .provider-shortcut, .toolbar-actions button { border-width: 2px; }
+.icon-btn .material-symbols-outlined { font-size: 16px; }
 .app-logo { border: 1px solid var(--rule); box-shadow: 2px 2px 0 #000; }
 .app-title { text-shadow: 2px 2px 0 #000; }
 .panel-picker button { border-radius: 0; text-transform: uppercase; letter-spacing: .08em; font-size: 12px; font-weight: 700; }

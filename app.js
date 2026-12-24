@@ -57,7 +57,6 @@ function applyPanel4Chrome() {
   }
   $("panel4-add-icon").textContent = panel4Visible ? "close" : "add";
   const p4Custom = panel4Provider.startsWith("custom:");
-  $("panel4").hidden = panel4Provider === "dot" || panel4Provider === "news" || p4Custom;
   $("panel4-dot").hidden = panel4Provider !== "dot";
   $("panel4-news").hidden = panel4Provider !== "news";
   $("list-panel4").hidden = panel4Provider === "news" || p4Custom;
@@ -217,6 +216,7 @@ async function recordMuseHistory(entry) {
 let museDbRetryArmed = true;
 let gptDbRetryArmed = true;
 async function populateMuseSelect(selectEl, savedKey, routeName) {
+  if (!selectEl) return;
   if (!embeddedBox.checked) return;
   try {
     const stored = await chrome.storage.local.get([savedKey, "museChatHistory"]);
@@ -445,6 +445,7 @@ $("custom-save")?.addEventListener?.("click", () => {
 });
 renderCustomOptions();
 async function populateGeminiSelect(selectEl, savedKey, historyKey, routeName) {
+  if (!selectEl) return;
   if (!embeddedBox.checked) return;
   try {
     const stored = await chrome.storage.local.get([savedKey, historyKey]);
@@ -482,6 +483,7 @@ async function populateGeminiSelect(selectEl, savedKey, historyKey, routeName) {
   } catch {}
 }
 async function populateDeepseekSelect(selectEl, savedKey, historyKey, routeName) {
+  if (!selectEl) return;
   if (!embeddedBox.checked) return;
   try {
     const stored = await chrome.storage.local.get([savedKey, historyKey]);
@@ -519,6 +521,7 @@ async function populateDeepseekSelect(selectEl, savedKey, historyKey, routeName)
   } catch {}
 }
 async function populateClaudeAiSelect(selectEl, savedKey, historyKey, routeName) {
+  if (!selectEl) return;
   if (!embeddedBox.checked) return;
   try {
     const stored = await chrome.storage.local.get([savedKey, historyKey]);
@@ -571,60 +574,10 @@ async function populatePanel4Select() {
     }
   } catch {}
 }
-$("panel4").addEventListener("change", () => {
-  if (!embeddedBox.checked) return;
-  void runAction(async () => {
-    if (panel4Provider === "chatgpt") {
-      const url = $("panel4").value;
-      if (!url) return;
-      if (!isChatgptChatUrl(url) && url !== "https://chatgpt.com/") throw Error("Select a ChatGPT conversation");
-      const title = $("panel4").selectedOptions?.[0]?.textContent ?? "";
-      await chrome.storage.local.set({rememberedChatgpt2:{url, ...(title && title !== "ChatGPT" ? {title} : {})}});
-      void recordHistory("chatgptChatHistory2", {url, title: title || "ChatGPT conversation"});
-      await bindFrames();
-    } else if (panel4Provider === "Muse") {
-      const url = $("panel4").value;
-      if (!url) return;
-      const title = $("panel4").selectedOptions?.[0]?.textContent ?? "";
-      await chrome.storage.local.set({rememberedClaude2:{url, ...(title && title !== "Muse" ? {title} : {})}});
-      await bindFrames();
-    } else if (panel4Provider === "gemini") {
-      const url = $("panel4").value;
-      if (!url) return;
-      if (!isGeminiChatUrl(url) && url !== GEMINI_HOME) throw Error("Select a Gemini conversation");
-      const title = $("panel4").selectedOptions?.[0]?.textContent ?? "";
-      await chrome.storage.local.set({rememberedGemini:{url, ...(title && title !== "Gemini" ? {title} : {})}});
-      void recordHistory("geminiChatHistory", {url, title: title || "Gemini conversation"});
-      await bindFrames();
-    } else if (panel4Provider === "deepseek") {
-      const url = $("panel4").value;
-      if (!url) return;
-      if (!isDeepseekChatUrl(url) && url !== DEEPSEEK_HOME) throw Error("Select a DeepSeek conversation");
-      const title = $("panel4").selectedOptions?.[0]?.textContent ?? "";
-      await chrome.storage.local.set({rememberedDeepseek:{url, ...(title ? {title} : {})}});
-      void recordHistory("deepseekChatHistory", {url, title: title || "DeepSeek conversation"});
-      await bindFrames();
-    } else if (panel4Provider === "claude") {
-      const url = $("panel4").value;
-      if (!url) return;
-      if (!isClaudeAiChatUrl(url) && url !== CLAUDEAI_HOME) throw Error("Select a Claude conversation");
-      const title = $("panel4").selectedOptions?.[0]?.textContent ?? "";
-      await chrome.storage.local.set({rememberedClaudeAi:{url, ...(title ? {title} : {})}});
-      void recordHistory("claudeAiHistory", {url, title: title || "Claude conversation"});
-      await bindFrames();
-    }
-  });
-});
-$("muse").addEventListener("change", () => {
-  if (!embeddedBox.checked) return;
-  void runAction(async () => {
-    const url = $("muse").value;
-    if (!url) return;
-    const title = $("muse").selectedOptions?.[0]?.textContent ?? "";
-    await chrome.storage.local.set({rememberedMuse:{url, ...(title && title !== "Muse" ? {title} : {})}});
-    await bindFrames();
-  });
-});
+// The conversation dropdowns are gone (Gev, 1.25.0): every live
+// panel carries its own full sidebar, so chats are picked inside
+// the panel on every platform. The remembered-conversation syncs
+// below keep each panel on the chat it last showed.
 // The ChatGPT panel remembers the last conversation it showed. When Gev
 // opens a different chat inside the panel, the frame navigates without
 // any bind; sync the saved chat from the live frame so the next open
@@ -744,6 +697,7 @@ async function syncMuseMemory() {
 // tabs, and the saved chat. Picking one loads it into the panel and
 // saves it, like the Muse dropdown.
 async function populateChatgptSelect(selectEl, savedKey, historyKey, routeName) {
+  if (!selectEl) return;
   if (!embeddedBox.checked) return;
   try {
     const stored = await chrome.storage.local.get([savedKey, historyKey]);
@@ -801,26 +755,10 @@ async function findChatgpt() {
   for (const tab of tabs) {
     $("chatgpt").add(new Option(tab.title + " (tab " + tab.id + ")", tab.id));
   }
-  if (current && tabs.some(tab => String(tab.id) === current)) $("chatgpt").value = current;
+  if (current && tabs.some(tab => String(tab.id) === current) && $("chatgpt")) $("chatgpt").value = current;
   return tabs;
 }
-$("chatgpt").addEventListener("change", () => {
-  if (!embeddedBox.checked) {
-    settingsDirty = true;
-    pendingFrameBind = null;
-    reset();
-    return;
-  }
-  void runAction(async () => {
-    const url = $("chatgpt").value;
-    if (!url) return;
-    if (!isChatgptChatUrl(url) && url !== "https://chatgpt.com/") throw Error("Select a ChatGPT conversation");
-    const title = $("chatgpt").selectedOptions?.[0]?.textContent ?? "";
-    await chrome.storage.local.set({rememberedChatgpt:{url, ...(title && title !== "ChatGPT" ? {title} : {})}});
-    void recordHistory("chatgptChatHistory", {url, title: title || "ChatGPT conversation"});
-    await bindFrames();
-  });
-});
+
 action("list", detectAndBind);
 action("list-chatgpt", detectAndBind);
 
@@ -1096,7 +1034,7 @@ async function bindFrames() {
   const gptTabs = await findChatgpt();
   if (savedGpt?.url) {
     const match = gptTabs.find(tab => tab.url === savedGpt.url);
-    if (match) $("chatgpt").value = String(match.id);
+    if (match && $("chatgpt")) $("chatgpt").value = String(match.id);
   }
   const headers = ["x-frame-options","content-security-policy"].map(header=>({header,operation:"remove"}));
   const tab = await chrome.tabs.getCurrent();
@@ -1247,7 +1185,7 @@ async function detectAndBind() {
   if (saved && !tabs.some(tab => tab.url === saved.url || tab.pendingUrl === saved.url) && new URL(saved.url).origin === "https://muse.ai") {
     await openInBackground(saved.url);
   }
-  if (selected) $("muse").value = String(selected.id);
+  if (selected && $("muse")) $("muse").value = String(selected.id);
   else show("Muse", tabs.length ? "Choose your saved Muse conversation." : "Waiting for the saved Muse conversation.");
   if (!$("dot").value.trim()) {
     show("Exrem", "Enter your exact Dot URL once to enable automatic binding.");
@@ -1273,7 +1211,7 @@ async function detectAndBind() {
   let gptReady = null;
   if (!isChatgptChatUrl(savedGpt?.url)) {
     const auto = gptTabs.find(tab => isChatgptChatUrl(tab.url)) ?? gptTabs.find(tab => tab.url === "https://chatgpt.com/");
-    if (auto) $("chatgpt").value = String(auto.id);
+    if (auto && $("chatgpt")) $("chatgpt").value = String(auto.id);
   }
   if (isChatgptChatUrl(savedGpt?.url)) {
     const matching = gptTabs.filter(tab => tab.url === savedGpt.url);
@@ -1282,7 +1220,7 @@ async function detectAndBind() {
       await openInBackground(savedGpt.url);
     }
     if (gptSelected) {
-      $("chatgpt").value = String(gptSelected.id);
+      if ($("chatgpt")) $("chatgpt").value = String(gptSelected.id);
       gptReady = savedGpt;
       reopened.delete(savedGpt.url);
     } else if (matching.length > 1) {
