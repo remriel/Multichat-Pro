@@ -17,7 +17,7 @@ const isDeepseekChatUrl = url => /^https:\/\/chat\.deepseek\.com\/a\/chat\/s\/[A
 const DEEPSEEK_HOME = "https://chat.deepseek.com/a/chat";
 const isClaudeAiChatUrl = url => /^https:\/\/claude\.ai\/chat\/[A-Za-z0-9-]+$/.test(url ?? "");
 const CLAUDEAI_HOME = "https://claude.ai/new";
-for (const id of ["muse","dot"]) $(id).oninput=()=>{ settingsDirty=true; pendingFrameBind=null; reset(); };
+for (const id of ["dot"]) $(id).oninput=()=>{ settingsDirty=true; pendingFrameBind=null; reset(); };
 import {operate} from "./operation.js";
 const isDotTitle = title => /^(?:Exrem|Dot)$/i.test(title ?? "");
 // A saved Muse title is only a hint. Titles drift as a conversation loads,
@@ -1304,7 +1304,8 @@ function routeLayoutHidden(route) {
   return false;
 }
 async function checkBindings() {
-  if (busy || checking || (settingsDirty && !pendingFrameBind) || document.activeElement === $("muse") || document.activeElement === $("dot") || document.activeElement === $("chatgpt") || document.activeElement === $("panel4") || document.activeElement === $("panel4-dot") || document.activeElement === $("panel4-news") || document.activeElement === $("panel4-provider")) return;
+  const focusGuard = ["dot", "panel4-dot", "panel4-news", "panel4-provider"].some(id => { const n = $(id); return n && document.activeElement === n; });
+  if (busy || checking || (settingsDirty && !pendingFrameBind) || focusGuard) return;
   checking = true;
   try {
     if (pendingFrameBind && embeddedBox.checked && pendingFrameBind === $("dot").value.trim()) {
