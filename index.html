@@ -79,12 +79,12 @@
             <option value="gemini" class="opt-gemini">Gemini</option>
             <option value="deepseek" class="opt-deepseek">DeepSeek</option>
           </select>
+          <output class="panel-status" id="muse-status" aria-live="polite"></output>
           <button id="list" class="icon-btn" title="Refresh open Muse tabs" aria-label="Refresh open Muse tabs"><svg class="p-icon" aria-hidden="true"><use href="#ic-refresh"/></svg></button>
           <button id="view" class="icon-btn" title="Show selected Muse tab" aria-label="Show selected Muse tab"><svg class="p-icon" aria-hidden="true"><use href="#ic-open"/></svg></button>
           <button id="muse-copy" class="icon-btn panel-copy" type="button" title="Copy all text in this panel" aria-label="Copy all text in the Muse panel"><svg class="p-icon" aria-hidden="true"><use href="#ic-copy"/></svg></button>
           <button id="muse-close" class="icon-btn panel-close" type="button" data-close-panel="muse" title="Close the Muse panel" aria-label="Close the Muse panel"><svg class="p-icon" aria-hidden="true"><use href="#ic-close"/></svg></button>
         </header>
-        <output class="panel-status" id="muse-status" aria-live="polite"></output>
         <div class="thread" id="muse-thread" tabindex="0" aria-label="Muse conversation"></div>
         <iframe id="muse-frame" class="live-frame" title="Muse live chat" hidden></iframe>
       </section>
@@ -99,12 +99,12 @@
             <option value="gemini" class="opt-gemini">Gemini</option>
             <option value="deepseek" class="opt-deepseek">DeepSeek</option>
           </select>
+          <output class="panel-status" id="exrem-status" aria-live="polite"></output>
           <input type="url" id="dot" aria-label="Exact Dot URL" placeholder="Paste the exact Dot URL">
           <button id="open-dot" class="icon-btn" title="Open exact Dot" aria-label="Open exact Dot"><svg class="p-icon" aria-hidden="true"><use href="#ic-open"/></svg></button>
           <button id="exrem-copy" class="icon-btn panel-copy" type="button" title="Copy all text in this panel" aria-label="Copy all text in the Dot panel"><svg class="p-icon" aria-hidden="true"><use href="#ic-copy"/></svg></button>
           <button id="exrem-close" class="icon-btn panel-close" type="button" data-close-panel="exrem" title="Close the Dot panel" aria-label="Close the Dot panel"><svg class="p-icon" aria-hidden="true"><use href="#ic-close"/></svg></button>
         </header>
-        <output class="panel-status" id="exrem-status" aria-live="polite"></output>
         <div class="thread" id="exrem-thread" tabindex="0" aria-label="Dot conversation"></div>
         <iframe id="exrem-frame" class="live-frame" title="Dot live chat" hidden></iframe>
       </section>
@@ -119,12 +119,12 @@
             <option value="deepseek" class="opt-deepseek">DeepSeek</option>
             <option value="dot" class="opt-dot">Dot</option>
           </select>
+          <output class="panel-status" id="chatgpt-status" aria-live="polite"></output>
           <button id="list-chatgpt" class="icon-btn" title="Refresh open ChatGPT tabs" aria-label="Refresh open ChatGPT tabs"><svg class="p-icon" aria-hidden="true"><use href="#ic-refresh"/></svg></button>
           <button id="view-chatgpt" class="icon-btn" title="Show selected ChatGPT tab" aria-label="Show selected ChatGPT tab"><svg class="p-icon" aria-hidden="true"><use href="#ic-open"/></svg></button>
           <button id="chatgpt-copy" class="icon-btn panel-copy" type="button" title="Copy all text in this panel" aria-label="Copy all text in the ChatGPT panel"><svg class="p-icon" aria-hidden="true"><use href="#ic-copy"/></svg></button>
           <button id="chatgpt-close" class="icon-btn panel-close" type="button" data-close-panel="chatgpt" title="Close the ChatGPT panel" aria-label="Close the ChatGPT panel"><svg class="p-icon" aria-hidden="true"><use href="#ic-close"/></svg></button>
         </header>
-        <output class="panel-status" id="chatgpt-status" aria-live="polite"></output>
         <div class="thread" id="chatgpt-thread" tabindex="0" aria-label="ChatGPT conversation"></div>
         <iframe id="chatgpt-frame" class="live-frame" title="ChatGPT live chat" hidden></iframe>
       </section>
@@ -140,6 +140,7 @@
             <option value="dot" class="opt-dot">Dot</option>
             <option value="news" class="opt-news">News</option>
           </select>
+          <output class="panel-status" id="panel4-status" aria-live="polite"></output>
           <input type="url" id="panel4-dot" aria-label="Exact Dot URL for panel four" placeholder="Paste the exact Dot URL" hidden>
           <input type="url" id="panel4-news" aria-label="News page URL" placeholder="News page URL" hidden>
           <button id="list-panel4" class="icon-btn" title="Refresh panel four" aria-label="Refresh panel four"><svg class="p-icon" aria-hidden="true"><use href="#ic-refresh"/></svg></button>
@@ -147,7 +148,6 @@
           <button id="panel4-copy" class="icon-btn panel-copy" type="button" title="Copy all text in this panel" aria-label="Copy all text in the fourth panel"><svg class="p-icon" aria-hidden="true"><use href="#ic-copy"/></svg></button>
           <button id="panel4-close" class="icon-btn" title="Close the fourth panel" aria-label="Close the fourth panel"><svg class="p-icon" aria-hidden="true"><use href="#ic-close"/></svg></button>
         </header>
-        <output class="panel-status" id="panel4-status" aria-live="polite"></output>
         <div class="thread" id="panel4-thread" tabindex="0" aria-label="Fourth panel conversation"></div>
         <iframe id="panel4-frame" class="live-frame" title="Fourth panel live view" hidden></iframe>
       </section>

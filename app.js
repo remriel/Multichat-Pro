@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const show = (name, text) => { $(name === "Workspace" ? "workspace" : name.toLowerCase()+"-status").textContent = text; };
+const show = (name, text) => { const node = $(name === "Workspace" ? "workspace" : name.toLowerCase()+"-status"); node.textContent = text; node.title = text; };
 let bound = [];
 let busy = false;
 const reopened = new Set();
