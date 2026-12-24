@@ -99,3 +99,36 @@ button { min-block-size: 30px; padding: 3px 8px; white-space: nowrap; }
 @media (max-width: 570px) { .wide-label { display: none; } #toolbar { gap: 5px; } }
 @media (max-width: 360px) { .app-title { font-size: 0; } .app-title span { font-size: 0; } #toolbar { gap: 0; } }
 @media (forced-colors: active) { .panel-picker button[aria-pressed="true"] { border-color: Highlight; } }
+
+/* 1.21.0 polish pass: hard edges, clear states, no soft SaaS blur.
+   The provider color leads each panel; lime stays the action color. */
+#toolbar { background: var(--bar); box-shadow: inset 0 -2px var(--lime); }
+.app-logo { border: 1px solid var(--rule); box-shadow: 2px 2px 0 #000; }
+.app-title { text-shadow: 2px 2px 0 #000; }
+.panel-picker button { border-radius: 0; text-transform: uppercase; letter-spacing: .08em; font-size: 12px; font-weight: 700; }
+.panel-picker .provider-shortcut { border-radius: 0; text-transform: uppercase; letter-spacing: .08em; }
+.panel-picker button[aria-pressed="true"] { box-shadow: inset 0 -3px currentColor; }
+.panel-picker button:enabled:hover, .panel-picker .provider-shortcut:enabled:hover { background: #000; }
+.panel-item { border-top: 3px solid var(--provider); }
+.panel-header { min-block-size: 38px; }
+.panel-provider-select { border-bottom: 2px solid var(--provider); border-radius: 0; text-transform: uppercase; letter-spacing: .06em; }
+.panel-provider-select:hover { background: #000; }
+.panel-header button { border-radius: 0; }
+.panel-header button:enabled:hover { background: #000; color: var(--provider); }
+.panel-status { border-bottom: 1px dashed var(--rule); font-size: 11px; letter-spacing: .04em; }
+#muse, #dot, #chatgpt, #panel4, #panel4-dot, #panel4-news { border-radius: 0; }
+#panel4, #panel4-dot, #panel4-news { background: var(--field); border: 1px solid var(--rule); padding: 4px 6px; min-block-size: 30px; flex: 1 1 0; }
+#muse:focus, #dot:focus, #chatgpt:focus, #prompt:focus { outline: 2px solid var(--lime); outline-offset: -2px; }
+.thread { scrollbar-color: var(--rule) transparent; }
+.thread::-webkit-scrollbar, .panel-status::-webkit-scrollbar { inline-size: 8px; block-size: 8px; }
+.thread::-webkit-scrollbar-thumb, .panel-status::-webkit-scrollbar-thumb { background: var(--rule); }
+#custom-form { box-shadow: inset 0 -2px var(--lime); }
+#custom-form input, #custom-form button { border-radius: 0; }
+#custom-list .custom-chip { border-radius: 0; text-transform: uppercase; letter-spacing: .05em; }
+#input-bar { box-shadow: inset 0 2px var(--lime); }
+#prompt { border-radius: 0; }
+#send { border-radius: 0; text-transform: uppercase; letter-spacing: .08em; box-shadow: 3px 3px 0 #000; }
+#send:enabled:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
+#workspace { border-top: 1px dashed var(--rule); font-size: 11px; letter-spacing: .04em; }
+button:disabled { opacity: .38; }
+::selection { background: var(--lime); color: #181a0c; }
