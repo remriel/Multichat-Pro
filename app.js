@@ -1280,6 +1280,18 @@ async function refreshPanels() {
 }
 // Only recover already saved destinations. Never send prompts or change drafts.
 let checking = false;
+// A panel hidden by the single-panel layout has no visible composer,
+// so its health probe fails by design. Treat a layout-hidden bound
+// route as healthy: switching views must never tear down its binding.
+function routeLayoutHidden(route) {
+  try {
+    const frame = $(route.name.toLowerCase() + "-frame");
+    if (!frame) return false;
+    if (typeof frame.checkVisibility === "function") return !frame.checkVisibility();
+    if (typeof frame.getBoundingClientRect === "function") return frame.getBoundingClientRect().width === 0;
+  } catch {}
+  return false;
+}
 async function checkBindings() {
   if (busy || checking || (settingsDirty && !pendingFrameBind) || document.activeElement === $("muse") || document.activeElement === $("dot") || document.activeElement === $("chatgpt") || document.activeElement === $("panel4") || document.activeElement === $("panel4-dot") || document.activeElement === $("panel4-news") || document.activeElement === $("panel4-provider")) return;
   checking = true;
@@ -1299,7 +1311,7 @@ async function checkBindings() {
     await syncClaudeAiMemory();
     const snapshot = [...bound];
     if (snapshot.length >= 2) {
-      const results = await Promise.allSettled(snapshot.map(route => step(route,"health")));
+      const results = await Promise.allSettled(snapshot.map(route => routeLayoutHidden(route) ? true : step(route,"health")));
       if (busy || settingsDirty || snapshot.some((route,i) => bound[i] !== route)) return;
       if (results.every(result => result.status === "fulfilled" && result.value === true)) {
         if (!chatgptPending) {
