@@ -6,7 +6,7 @@ Multichat Pro is a browser workspace for working with several AI chats at once. 
 
 [**Download Multichat Pro**](https://github.com/remriel/Multichat-Pro/releases/latest) · [Report an issue](https://github.com/remriel/Multichat-Pro/issues)
 
-![Four panels side by side: Muse, Dot, ChatGPT, and Gemini, each with its status in the header](docs/images/workspace-1331.png)
+![Four panels side by side: Muse, Dot, ChatGPT, and Gemini, each with its status in the header](docs/images/workspace-demo.png)
 
 ## What it does
 
@@ -18,7 +18,7 @@ Multichat Pro is a browser workspace for working with several AI chats at once. 
 - **Copy a whole panel.** The copy button takes all the text and images in a panel, ready to paste into another agent or a document.
 - **Close what you do not need.** Every panel has a close button in its header. Closed panels stay out of sends, and the rest grow to fill the space.
 
-![Panel headers up close: provider dropdowns, buttons, and the Bound status at the right end](docs/images/headers-1331.png)
+![Panel headers up close: provider dropdowns, buttons, and the Bound status at the right end](docs/images/headers-demo.png)
 
 ## Providers
 
