@@ -461,6 +461,42 @@ action("list-panel4", detectAndBind);
 action("view-panel4",async()=>{
   if ($("embedded").checked) return bindFrames();
 });
+// Copy body (1.12.0, per Gev): every panel header carries a copy
+// button that copies ALL text available in that panel to the
+// clipboard in one click, so he can paste it into other agents. The
+// text comes from the bound page itself through the copy phase (full
+// conversation, no snapshot limits); an unbound panel falls back to
+// the text already shown in its thread area.
+async function copyTextToClipboard(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return;
+  } catch {}
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  try {
+    if (!document.execCommand("copy")) throw Error("Copy failed. The browser blocked clipboard access.");
+  } finally {
+    area.remove();
+  }
+}
+async function copyPanelBody(routeName, threadId) {
+  const route = bound.find(r => r.name === routeName);
+  let text = "";
+  if (route) text = await step(route, "copy");
+  if (!text?.trim()) text = $(threadId)?.textContent ?? "";
+  if (!text?.trim()) throw Error("Nothing to copy in this panel yet");
+  await copyTextToClipboard(text);
+  show("Workspace", "Copied the full " + routeName + " panel text (" + text.length + " characters). Paste it anywhere.");
+}
+action("muse-copy", () => copyPanelBody("Muse", "muse-thread"));
+action("exrem-copy", () => copyPanelBody("Exrem", "exrem-thread"));
+action("chatgpt-copy", () => copyPanelBody("ChatGPT", "chatgpt-thread"));
+action("panel4-copy", () => copyPanelBody("Panel4", "panel4-thread"));
 async function step(route,phase,prompt="",replaceDraft=false) {
   const target=route.documentId ? {tabId:route.id,documentIds:[route.documentId]} : {tabId:route.id};
   const [frame]=await chrome.scripting.executeScript({target,func:operate,args:[route.operateName ?? route.name,route.url,phase,route.token,prompt,replaceDraft,route.expectedTitle ?? null]});
@@ -468,6 +504,7 @@ async function step(route,phase,prompt="",replaceDraft=false) {
   if(!frame?.result) throw Error(frame?.error?.message || "Destination check failed");
   route.documentId=frame.documentId;
   if (phase === "snapshot") return frame.result.text;
+  if (phase === "copy") return frame.result.text;
   if (phase === "list") return frame.result;
   if (phase === "health") return frame.result.healthy === true;
   if (frame.result.conflict) {
