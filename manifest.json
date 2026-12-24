@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Multichat Pro",
-  "version": "1.14.0",
-  "description": "Send one prompt to the Muse, Dot, ChatGPT, and Gemini conversations you select.",
+  "version": "1.15.0",
+  "description": "Send one prompt to the Muse and Dot conversations you select, plus any panels you add: ChatGPT, Gemini, or DeepSeek.",
   "permissions": [
     "scripting",
     "storage",
@@ -13,7 +13,8 @@
   "host_permissions": [
     "https://muse.ai/*",
     "https://chatgpt.com/*",
-    "https://gemini.google.com/*"
+    "https://gemini.google.com/*",
+    "https://chat.deepseek.com/*"
   ],
   "background": {
     "service_worker": "background.js"

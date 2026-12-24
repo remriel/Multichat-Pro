@@ -4,7 +4,8 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
     const dot = name === "Exrem";
     const gpt = name === "ChatGPT";
     const gem = name === "Gemini";
-    const chat = dot || gpt || gem;
+    const dsk = name === "DeepSeek";
+    const chat = dot || gpt || gem || dsk;
     if (location.href !== path) throw Error("Destination changed");
     const url = new URL(path);
     if (dot && (url.origin !== "https://chatgpt.com" || !/^\/dots\/[A-Za-z0-9~_-]+$/.test(url.pathname) || !/^(?:Exrem|Dot)$/i.test(document.title))) throw Error("Dot identity changed");
@@ -12,6 +13,9 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
     // alone (/app for a new chat, /app/<id> for a conversation). Titles
     // drift, so no title is required.
     if (gem && (url.origin !== "https://gemini.google.com" || !/^\/app(\/[A-Za-z0-9_-]+)?$/.test(url.pathname))) throw Error("Gemini identity changed");
+    // DeepSeek conversations live under /a/chat, one chat at
+    // /a/chat/s/<id>. URL identity only, like Gemini.
+    if (dsk && (url.origin !== "https://chat.deepseek.com" || !/^\/a\/chat(\/s\/[A-Za-z0-9_-]+)?$/.test(url.pathname))) throw Error("DeepSeek identity changed");
     // A regular ChatGPT chat is identified by its /c/ URL alone. Titles
     // drift as a conversation loads or is renamed, so no title is required.
     // The ChatGPT home page (a new chat) is also a valid destination.
@@ -28,6 +32,10 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
       if (gem) {
         const preferred = [...document.querySelectorAll('div[contenteditable="true"][aria-label="Enter a prompt for Gemini"]')];
         return preferred.length ? preferred : [...document.querySelectorAll('.ql-editor[contenteditable="true"]')];
+      }
+      if (dsk) {
+        const preferred = [...document.querySelectorAll('textarea#chat-input, textarea[placeholder="Message DeepSeek"]')];
+        return preferred.length ? preferred : [...document.querySelectorAll('textarea')];
       }
       return [...document.querySelectorAll(dot ? '[contenteditable=true][aria-label="Message"]' : 'textarea[aria-label="Message"]')];
     };
@@ -48,6 +56,8 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
         ? [...document.querySelectorAll("article[data-message-id]")].slice(-30).map(node => node.innerText)
         : gem
         ? [...document.querySelectorAll("user-query, model-response")].slice(-30).map(node => node.innerText)
+        : dsk
+        ? [...document.querySelectorAll(".ds-message")].slice(-30).map(node => node.innerText)
         : [document.querySelector('[role="log"][data-hatch-chat-column]')?.innerText ?? ""];
       return {text: lines.join("\n\n").trim().slice(-24000)};
     }
@@ -66,6 +76,8 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
         ? [...document.querySelectorAll("article[data-message-id]")]
         : gem
         ? [...document.querySelectorAll("user-query, model-response")]
+        : dsk
+        ? [...document.querySelectorAll(".ds-message")]
         : [document.querySelector('[role="log"][data-hatch-chat-column]')].filter(Boolean);
       const text = blocks.map(node => node.innerText ?? "").join("\n\n").trim();
       let images = 0;
@@ -147,6 +159,19 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
           currentGem = {url: location.href, title: document.title || "Gemini conversation"};
         return {chats: [...seenGem].map(([url, title]) => ({url, title})).slice(0, 60), current: currentGem};
       }
+      if (name === "DeepSeek") {
+        const seenDsk = new Map();
+        for (const a of document.querySelectorAll('a[href^="/a/chat/s/"]')) {
+          const u = new URL(a.getAttribute("href"), location.href);
+          if (u.origin !== "https://chat.deepseek.com" || !/^\/a\/chat\/s\/[A-Za-z0-9_-]+$/.test(u.pathname)) continue;
+          const t = (a.innerText || "").trim().replace(/\s+/g, " ");
+          if (t && !seenDsk.has(u.href)) seenDsk.set(u.href, t);
+        }
+        let currentDsk = null;
+        if (/^\/a\/chat\/s\/[A-Za-z0-9_-]+$/.test(new URL(location.href).pathname))
+          currentDsk = {url: location.href, title: document.title || "DeepSeek conversation"};
+        return {chats: [...seenDsk].map(([url, title]) => ({url, title})).slice(0, 60), current: currentDsk};
+      }
       const seen = new Map();
       for (const a of document.querySelectorAll('a[href^="/conversation/"], a[href^="/chat/"]')) {
         const u = new URL(a.getAttribute("href"), location.href);
@@ -209,7 +234,7 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
     const editors = editorCandidates().filter(visible);
     if (editors.length !== 1) throw Error("Unique visible composer required");
     const editor = editors[0];
-    const value = () => chat ? editor.innerText.trim() : editor.value.trim();
+    const value = () => (chat && !dsk) ? editor.innerText.trim() : editor.value.trim();
     if (phase === "bind") {
       globalThis.panelizeAgentBinding?.abort();
       const binding = new AbortController();
@@ -239,7 +264,7 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
       if (!replaceDraft && value() !== bound.draft) throw Error("Draft changed. Check the destinations again.");
       if (value() && !replaceDraft) throw Error("Composer contains a different draft");
       editor.focus();
-      if (chat) {
+      if (chat && !dsk) {
         if (value()) {
           const range = document.createRange();
           range.selectNodeContents(editor);
@@ -262,6 +287,19 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
     for (let depth = 0; depth < (chat ? 7 : 5) && scope; depth++, scope = scope.parentElement) {
       buttons = sendButtons(scope);
       if (buttons.length) break;
+    }
+    if (!buttons.length && dsk) {
+      // DeepSeek's send control is an unlabeled icon button at the
+      // right end of the composer. Take the last enabled clickable in
+      // the composer scope that is not a known toggle or attach
+      // control. Only runs when no labeled Send button exists.
+      let scope2 = editor;
+      for (let depth = 0; depth < 7 && scope2; depth++, scope2 = scope2.parentElement) {
+        const cands = [...scope2.querySelectorAll('button, [role="button"]')].filter(el =>
+          visible(el) && !el.disabled && el.getAttribute("aria-disabled") !== "true" &&
+          !/attach|upload|think|search|globe|image|file/i.test(el.ariaLabel || el.title || ""));
+        if (cands.length) { buttons = [cands[cands.length - 1]]; break; }
+      }
     }
     if (buttons.length !== 1) throw Error("Could not identify a unique Send button. Draft retained.");
     if (buttons[0].disabled || buttons[0].getAttribute("aria-disabled") === "true") throw Error("Send control is disabled; draft retained");
