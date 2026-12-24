@@ -11,6 +11,8 @@ function reset() {
   for (const id of ["dry","send","tile"]) $(id).disabled=true;
 }
 const isChatgptChatUrl = url => /^https:\/\/chatgpt\.com\/c\/[A-Za-z0-9-]+$/.test(url ?? "");
+const isGeminiChatUrl = url => /^https:\/\/gemini\.google\.com\/app\/[A-Za-z0-9_-]+$/.test(url ?? "");
+const GEMINI_HOME = "https://gemini.google.com/app";
 for (const id of ["muse","dot"]) $(id).oninput=()=>{ settingsDirty=true; pendingFrameBind=null; reset(); };
 import {operate} from "./operation.js";
 const isDotTitle = title => /^(?:Exrem|Dot)$/i.test(title ?? "");
@@ -29,7 +31,7 @@ $("dot").value = agentDotUrl || "";
 // holds (a second ChatGPT, a second Muse, a second Dot, or a news
 // page). Both choices persist. It binds only in live-panel mode and
 // never blocks the main panels.
-let panel4Provider = ["chatgpt", "Muse", "dot", "news"].includes(savedP4Provider) ? savedP4Provider : "chatgpt";
+let panel4Provider = ["chatgpt", "Muse", "dot", "news", "gemini"].includes(savedP4Provider) ? savedP4Provider : "chatgpt";
 let panel4Visible = savedP4Visible === true;
 $("panel4-provider").value = panel4Provider;
 $("panel4-dot").value = agentDotUrl2 || "";
@@ -246,6 +248,43 @@ function refreshPanelDropdowns() {
   void populateChatgptDropdown();
   void populatePanel4Select();
 }
+async function populateGeminiSelect(selectEl, savedKey, historyKey, routeName) {
+  if (!$("embedded").checked) return;
+  try {
+    const stored = await chrome.storage.local.get([savedKey, historyKey]);
+    const saved = stored[savedKey];
+    const history = stored[historyKey] ?? [];
+    const byUrl = new Map();
+    for (const item of history) {
+      if (item?.url && !byUrl.has(item.url)) byUrl.set(item.url, item.title || item.url);
+    }
+    const route = bound.find(r => r.name === routeName);
+    if (route) {
+      try {
+        const result = await step(route, "list");
+        for (const chat of result?.chats ?? []) {
+          if (chat?.url && !byUrl.has(chat.url)) byUrl.set(chat.url, chat.title || chat.url);
+        }
+        if (result?.current?.url) {
+          if (!byUrl.has(result.current.url)) byUrl.set(result.current.url, result.current.title || result.current.url);
+          void recordHistory(historyKey, result.current);
+        }
+      } catch {}
+    }
+    const tabs = (await chrome.tabs.query({url: "https://gemini.google.com/*"})).filter(tab => isGeminiChatUrl(tab.url));
+    for (const tab of tabs) {
+      if (tab.url && !byUrl.has(tab.url)) byUrl.set(tab.url, tab.title || tab.url);
+    }
+    if (saved?.url && saved.url !== GEMINI_HOME && !byUrl.has(saved.url)) {
+      byUrl.set(saved.url, saved.title && saved.title !== "Gemini" ? saved.title : "Saved Gemini conversation");
+    }
+    const current = selectEl.value;
+    selectEl.replaceChildren(new Option("Choose a Gemini conversation", ""));
+    for (const [url, title] of byUrl) selectEl.add(new Option(title, url));
+    const wanted = current && byUrl.has(current) ? current : saved?.url;
+    if (wanted && byUrl.has(wanted)) selectEl.value = wanted;
+  } catch {}
+}
 async function populatePanel4Select() {
   if (!panel4Visible || !$("embedded").checked) return;
   try {
@@ -253,6 +292,8 @@ async function populatePanel4Select() {
       await populateChatgptSelect($("panel4"), "rememberedChatgpt2", "chatgptChatHistory2", "Panel4");
     } else if (panel4Provider === "Muse") {
       await populateMuseSelect($("panel4"), "rememberedClaude2", "Panel4");
+    } else if (panel4Provider === "gemini") {
+      await populateGeminiSelect($("panel4"), "rememberedGemini", "geminiChatHistory", "Panel4");
     }
   } catch {}
 }
@@ -272,6 +313,14 @@ $("panel4").addEventListener("change", () => {
       if (!url) return;
       const title = $("panel4").selectedOptions?.[0]?.textContent ?? "";
       await chrome.storage.local.set({rememberedClaude2:{url, ...(title && title !== "Muse" ? {title} : {})}});
+      await bindFrames();
+    } else if (panel4Provider === "gemini") {
+      const url = $("panel4").value;
+      if (!url) return;
+      if (!isGeminiChatUrl(url) && url !== GEMINI_HOME) throw Error("Select a Gemini conversation");
+      const title = $("panel4").selectedOptions?.[0]?.textContent ?? "";
+      await chrome.storage.local.set({rememberedGemini:{url, ...(title && title !== "Gemini" ? {title} : {})}});
+      void recordHistory("geminiChatHistory", {url, title: title || "Gemini conversation"});
       await bindFrames();
     }
   });
@@ -319,8 +368,25 @@ async function syncChatgptMemory() {
   await syncRouteChatgpt(bound.find(route => route.name === "ChatGPT"), "rememberedChatgpt", "chatgptChatHistory");
   await syncRouteChatgpt(bound.find(route => route.name === "Panel4" && route.slot === "gpt2"), "rememberedChatgpt2", "chatgptChatHistory2");
 }
+// The Gemini panel4 slot remembers its last conversation the same
+// way: a prompt sent from Gemini home lands in a /app/<id> chat, and
+// that address is saved for the next open.
+async function syncGeminiMemory() {
+  const route = bound.find(r => r.name === "Panel4" && r.slot === "gemini");
+  if (!$("embedded").checked || !route) return;
+  try {
+    const frame = await frameForRoute(route);
+    if (!frame || !isGeminiChatUrl(frame.url)) return;
+    const saved = (await chrome.storage.local.get("rememberedGemini")).rememberedGemini;
+    if (saved?.url !== frame.url) {
+      await chrome.storage.local.set({rememberedGemini: {url: frame.url}});
+    }
+    void recordHistory("geminiChatHistory", {url: frame.url, title: "Gemini conversation"});
+  } catch {}
+}
 chrome.webNavigation?.onCommitted?.addListener(details => {
   if (details.tabId && isChatgptChatUrl(details.url)) void syncChatgptMemory();
+  if (details.tabId && isGeminiChatUrl(details.url)) void syncGeminiMemory();
 });
 // The Muse panels remember their last chat the same way. Muse side
 // chats live at muse.ai/thread/<id> and the main chat at muse.ai/; he
@@ -644,12 +710,14 @@ async function saveRouteMemory(route, savedClaude2 = null) {
     await chrome.storage.local.set({rememberedClaude2:{url:route.url, ...(realMuseTitle(savedClaude2) && savedClaude2.url === route.url ? {title:realMuseTitle(savedClaude2)} : {})}});
   } else if (route.name === "Panel4" && route.slot === "dot2") {
     await chrome.storage.local.set({agentDotUrl2:route.url});
+  } else if (route.name === "Panel4" && route.slot === "gemini" && isGeminiChatUrl(route.url)) {
+    await chrome.storage.local.set({rememberedGemini:{url:route.url}});
   }
 }
 
 async function bindFrames() {
   showLivePanels(true);
-  const {rememberedMuse: saved, rememberedChatgpt: savedGpt, rememberedChatgpt2: savedGpt2, rememberedClaude2: savedClaude2} = await chrome.storage.local.get(["rememberedMuse","rememberedChatgpt","rememberedChatgpt2","rememberedClaude2"]);
+  const {rememberedMuse: saved, rememberedChatgpt: savedGpt, rememberedChatgpt2: savedGpt2, rememberedClaude2: savedClaude2, rememberedGemini: savedGem} = await chrome.storage.local.get(["rememberedMuse","rememberedChatgpt","rememberedChatgpt2","rememberedClaude2","rememberedGemini"]);
   const muse = new URL(saved?.url ?? "https://muse.ai/");
   if (muse.origin !== "https://muse.ai") throw Error("Saved Muse URL is invalid.");
   let dot = $("dot").value.trim();
@@ -688,6 +756,8 @@ async function bindFrames() {
       } else {
         show("Panel4","Enter the exact Dot URL for panel four.");
       }
+    } else if (panel4Provider === "gemini") {
+      definitions.push({name:"Panel4", url:isGeminiChatUrl(savedGem?.url) ? new URL(savedGem.url).href : GEMINI_HOME, operateName:"Gemini", homeOk:true, matchPrefix:GEMINI_HOME, slot:"gemini"});
     } else if (panel4Provider === "news") {
       definitions.push({name:"Panel4", url:$("panel4-news").value.trim() || "https://news.google.com/", operateName:null, news:true, slot:"news"});
     }
@@ -750,6 +820,10 @@ async function bindFrames() {
       if (homes.length>=1) return homes[0];
       const chats = pool.filter(frame=>isChatgptChatUrl(frame.url));
       if (chats.length===1) return chats[0];
+    }
+    if (def.homeOk && def.matchPrefix) {
+      const cand = pool.filter(frame=>frame.url === def.matchPrefix || frame.url.startsWith(def.matchPrefix + "/"));
+      if (cand.length >= 1) return cand[0];
     }
     return null;
   };
@@ -958,6 +1032,7 @@ async function checkBindings() {
     const chatgptPending = $("embedded").checked && !bound.some(route => route.name === "ChatGPT");
     await syncChatgptMemory();
     await syncMuseMemory();
+    await syncGeminiMemory();
     const snapshot = [...bound];
     if (snapshot.length >= 2) {
       const results = await Promise.allSettled(snapshot.map(route => step(route,"health")));

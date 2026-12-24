@@ -3,10 +3,15 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
   try {
     const dot = name === "Exrem";
     const gpt = name === "ChatGPT";
-    const chat = dot || gpt;
+    const gem = name === "Gemini";
+    const chat = dot || gpt || gem;
     if (location.href !== path) throw Error("Destination changed");
     const url = new URL(path);
     if (dot && (url.origin !== "https://chatgpt.com" || !/^\/dots\/[A-Za-z0-9~_-]+$/.test(url.pathname) || !/^(?:Exrem|Dot)$/i.test(document.title))) throw Error("Dot identity changed");
+    // A Gemini conversation is identified by its gemini.google.com URL
+    // alone (/app for a new chat, /app/<id> for a conversation). Titles
+    // drift, so no title is required.
+    if (gem && (url.origin !== "https://gemini.google.com" || !/^\/app(\/[A-Za-z0-9_-]+)?$/.test(url.pathname))) throw Error("Gemini identity changed");
     // A regular ChatGPT chat is identified by its /c/ URL alone. Titles
     // drift as a conversation loads or is renamed, so no title is required.
     // The ChatGPT home page (a new chat) is also a valid destination.
@@ -19,6 +24,10 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
       if (gpt) {
         const preferred = [...document.querySelectorAll('#prompt-textarea[contenteditable=true]')];
         return preferred.length ? preferred : [...document.querySelectorAll('[contenteditable=true]')];
+      }
+      if (gem) {
+        const preferred = [...document.querySelectorAll('div[contenteditable="true"][aria-label="Enter a prompt for Gemini"]')];
+        return preferred.length ? preferred : [...document.querySelectorAll('.ql-editor[contenteditable="true"]')];
       }
       return [...document.querySelectorAll(dot ? '[contenteditable=true][aria-label="Message"]' : 'textarea[aria-label="Message"]')];
     };
@@ -37,6 +46,8 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
         ? [...document.querySelectorAll("article[data-message-id] .message-content")].slice(-30).map(node => node.innerText)
         : gpt
         ? [...document.querySelectorAll("article[data-message-id]")].slice(-30).map(node => node.innerText)
+        : gem
+        ? [...document.querySelectorAll("user-query, model-response")].slice(-30).map(node => node.innerText)
         : [document.querySelector('[role="log"][data-hatch-chat-column]')?.innerText ?? ""];
       return {text: lines.join("\n\n").trim().slice(-24000)};
     }
@@ -53,6 +64,8 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
         ? [...document.querySelectorAll("article[data-message-id] .message-content")]
         : gpt
         ? [...document.querySelectorAll("article[data-message-id]")]
+        : gem
+        ? [...document.querySelectorAll("user-query, model-response")]
         : [document.querySelector('[role="log"][data-hatch-chat-column]')].filter(Boolean);
       const text = blocks.map(node => node.innerText ?? "").join("\n\n").trim();
       let images = 0;
@@ -118,6 +131,21 @@ export function operate(name, path, phase, token, prompt, replaceDraft = false, 
         if (stashG?.items)
           for (const item of stashG.items) if (!seenG.has(item.url)) seenG.set(item.url, item.title);
         return {chats: [...seenG].map(([url, title]) => ({url, title})).slice(0, 60), current: currentG, dbPending};
+      }
+      if (name === "Gemini") {
+        // The Gemini dropdown is filled from the conversation links in
+        // the bound page sidebar, plus the chat this page is on.
+        const seenGem = new Map();
+        for (const a of document.querySelectorAll('a[href^="/app/"]')) {
+          const u = new URL(a.getAttribute("href"), location.href);
+          if (u.origin !== "https://gemini.google.com" || !/^\/app\/[A-Za-z0-9_-]+$/.test(u.pathname)) continue;
+          const t = (a.innerText || "").trim().replace(/\s+/g, " ");
+          if (t && !seenGem.has(u.href)) seenGem.set(u.href, t);
+        }
+        let currentGem = null;
+        if (/^\/app\/[A-Za-z0-9_-]+$/.test(new URL(location.href).pathname))
+          currentGem = {url: location.href, title: document.title || "Gemini conversation"};
+        return {chats: [...seenGem].map(([url, title]) => ({url, title})).slice(0, 60), current: currentGem};
       }
       const seen = new Map();
       for (const a of document.querySelectorAll('a[href^="/conversation/"], a[href^="/chat/"]')) {
