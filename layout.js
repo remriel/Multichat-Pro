@@ -81,6 +81,19 @@ for (const button of document.querySelectorAll("[data-close-panel]")) {
 narrow.addEventListener("change", render);
 render();
 
+// Small public API for app.js (1.22.0): the panel setup picker reads
+// and replaces the closed set through here, so this file stays the
+// single owner of the persisted state.
+window.__multichatLayout = {
+  getClosed: () => [...closedPanels],
+  setClosed(names) {
+    closedPanels = new Set((names || []).filter(name => CLOSABLE.includes(name)));
+    saveClosedPanels();
+    render();
+    notifyPanelsChanged();
+  }
+};
+
 function syncFullscreen() {
   const label = document.fullscreenElement ? "Exit full screen" : "Enter full screen";
   fullscreen.title = label;

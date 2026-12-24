@@ -111,6 +111,7 @@ for (const [buttonId, routeName] of [["muse-close", "Muse"], ["exrem-close", "Ex
 }
 if (typeof document.addEventListener === "function") {
   document.addEventListener("musedot-panels-changed", () => {
+    refreshSetupMenu();
     void runAction(async () => {
       for (const routeName of Object.keys(PANEL_SECTIONS)) {
         if (panelIsClosed(routeName)) unbindPanel(routeName);
@@ -272,12 +273,78 @@ async function choosePanel4Provider(value) {
   applyPanel4Chrome();
   if (panel4Visible) await bindFrames();
 }
+// Top provider buttons grow the workspace (Gev, 1.22.0, Panelize
+// style): a click opens the provider in a NEW panel until three
+// panels stand. From the default pair, the fourth panel is that new
+// panel. Once three panels stand, the new provider takes the
+// flexible panel's seat: if the fourth panel is still hidden,
+// ChatGPT closes to make room, so the count stays three.
+async function openProviderPanel(value) {
+  let takeSeat = false;
+  await runAction(async () => {
+    await choosePanel4Provider(value);
+    if (!panel4Visible) {
+      const closed = window.__multichatLayout?.getClosed?.() ?? ["chatgpt"];
+      takeSeat = 3 - closed.length >= 3;
+      await setPanel4Visible(true);
+    }
+  });
+  if (takeSeat) $("chatgpt-close")?.click();
+}
 for (const shortcut of document.querySelectorAll("[data-shortcut-provider]")) {
   shortcut.addEventListener("click", () => {
-    void runAction(async () => {
-      await choosePanel4Provider(shortcut.dataset.shortcutProvider);
-      if (!panel4Visible) await setPanel4Visible(true);
-    });
+    void openProviderPanel(shortcut.dataset.shortcutProvider);
+  });
+}
+// Panel setups (Gev, 1.22.0): the grid button in the toolbar opens a
+// menu of named arrangements, like the Panelize layout picker. A
+// setup sets the closed panels and the fourth panel in one action.
+const PANEL_SETUPS = {
+  pair: {closed: ["chatgpt"], panel4: false},
+  "trio-gpt": {closed: [], panel4: false},
+  "trio-extra": {closed: ["chatgpt"], panel4: true},
+  all: {closed: [], panel4: true},
+  muse: {closed: ["exrem", "chatgpt"], panel4: false},
+  dot: {closed: ["muse", "chatgpt"], panel4: false},
+  gpt: {closed: ["muse", "exrem"], panel4: false}
+};
+function currentSetupKey() {
+  const closed = (window.__multichatLayout?.getClosed?.() ?? []).slice().sort().join(",");
+  for (const [key, setup] of Object.entries(PANEL_SETUPS)) {
+    if (setup.closed.slice().sort().join(",") === closed && setup.panel4 === panel4Visible) return key;
+  }
+  return null;
+}
+function refreshSetupMenu() {
+  try {
+    const key = currentSetupKey();
+    for (const btn of document.querySelectorAll("[data-setup]")) btn.setAttribute?.("aria-pressed", String(btn.dataset.setup === key));
+  } catch {}
+}
+async function applyPanelSetup(key) {
+  const setup = PANEL_SETUPS[key];
+  if (!setup) return;
+  await runAction(async () => {
+    window.__multichatLayout?.setClosed?.(setup.closed);
+    if (panel4Visible !== setup.panel4) await setPanel4Visible(setup.panel4);
+  });
+  // The panels-changed event from setClosed fires while this action
+  // holds the busy guard, so send it once more while idle.
+  try { document.dispatchEvent(new CustomEvent("musedot-panels-changed")); } catch {}
+  refreshSetupMenu();
+}
+$("setup-button")?.addEventListener?.("click", () => {
+  const menu = $("setup-menu");
+  if (!menu) return;
+  menu.hidden = !menu.hidden;
+  $("setup-button").setAttribute?.("aria-expanded", String(!menu.hidden));
+  if (!menu.hidden) refreshSetupMenu();
+});
+for (const setupBtn of document.querySelectorAll("[data-setup]")) {
+  setupBtn.addEventListener("click", () => {
+    const menu = $("setup-menu");
+    if (menu) menu.hidden = true;
+    void applyPanelSetup(setupBtn.dataset.setup);
   });
 }
 // Every main panel name is a provider dropdown (Gev, 1.16.0 for
