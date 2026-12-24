@@ -55,7 +55,13 @@ function applyPanel4Chrome() {
     addButton.setAttribute("aria-pressed", String(panel4Visible));
     addButton.title = panel4Visible ? "Hide the fourth panel" : "Show the fourth panel";
   }
-  $("panel4-add-icon").textContent = panel4Visible ? "close" : "add";
+  const p4AddIcon = $("panel4-add-icon");
+  if (p4AddIcon) p4AddIcon.innerHTML = panel4Visible ? '<svg class="p-icon" aria-hidden="true"><use href="#ic-close"/></svg>' : '<svg class="p-icon" aria-hidden="true"><use href="#ic-add"/></svg>';
+  const p4IconUse = document.getElementById("panel4-icon-use");
+  if (p4IconUse?.setAttribute) {
+    const iconFor = {chatgpt: "ic-chatgpt", Muse: "ic-muse", dot: "ic-dot", news: "ic-news", gemini: "ic-gemini", deepseek: "ic-deepseek", claude: "ic-claude"};
+    p4IconUse.setAttribute("href", "#" + (panel4Provider.startsWith("custom:") ? "ic-grid" : (iconFor[panel4Provider] ?? "ic-chatgpt")));
+  }
   const p4Custom = panel4Provider.startsWith("custom:");
   $("panel4-dot").hidden = panel4Provider !== "dot";
   $("panel4-news").hidden = panel4Provider !== "news";
@@ -63,8 +69,8 @@ function applyPanel4Chrome() {
   $("view-panel4").hidden = panel4Provider === "news" || p4Custom;
   const p4Select = $("panel4-provider");
   if (p4Select?.dataset) p4Select.dataset.provider = panel4Provider;
-  const p4Colors = {chatgpt: "#8fe3c0", Muse: "#ff9ec7", gemini: "#9ec2ff", deepseek: "#a5a0ff", dot: "#c9a7ff", news: "#b8aec4", claude: "#ffb38a"};
-  const p4Color = p4Custom ? (customProviders.find(c => "custom:" + c.id === panel4Provider)?.color ?? "#9ec2ff") : (p4Colors[panel4Provider] ?? "#6fe3b4");
+  const p4Colors = {chatgpt: "#8fe3c0", Muse: "#ff9ec7", gemini: "#ffdf8a", deepseek: "#a5a0ff", dot: "#c9a7ff", news: "#b8aec4", claude: "#ffb38a"};
+  const p4Color = p4Custom ? (customProviders.find(c => "custom:" + c.id === panel4Provider)?.color ?? "#ffdf8a") : (p4Colors[panel4Provider] ?? "#6fe3b4");
   const p4Section = $("panel-section-panel4");
   if (p4Section?.style?.setProperty) p4Section.style.setProperty("--provider", p4Color);
   try { window.__multichatLayout?.rerender?.(); } catch {}
@@ -429,7 +435,7 @@ $("custom-save")?.addEventListener?.("click", () => {
   void runAction(async () => {
     const name = $("custom-name").value.trim();
     const urlText = $("custom-url").value.trim();
-    const color = $("custom-color").value || "#9ec2ff";
+    const color = $("custom-color").value || "#ffdf8a";
     if (!name) throw Error("Give the custom provider a name");
     let parsed;
     try { parsed = new URL(urlText); } catch { throw Error("Give the custom provider a full URL"); }
