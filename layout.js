@@ -3,6 +3,8 @@ const narrow = matchMedia("(max-width: 719px)");
 const layoutButtons = [...document.querySelectorAll("[data-layout]")];
 const panels = [...document.querySelectorAll("[data-provider]")];
 const fullscreen = document.querySelector("#full-screen");
+const versionEl = document.querySelector("#app-version");
+if (versionEl) versionEl.textContent = "v" + chrome.runtime.getManifest().version;
 const popout = document.querySelector("#popout");
 // Popout (Gev, 1.35.0): the same workspace in its own window.
 popout?.addEventListener("click", () => {
