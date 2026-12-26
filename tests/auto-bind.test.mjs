@@ -42,11 +42,17 @@ await duplicate.timer();assert.equal(duplicate.a.bound().length,1);assert.equal(
 const stale=await setup();
 stale.el('dot').value='https://chatgpt.com/dots/unsaved'; stale.el('dot').oninput();
 await stale.pump(); assert.equal(count(stale,'bind'),0); assert.equal(stale.startup.length,0);
-const fresh=await setup({configured:false});await fresh.timer();assert.equal(count(fresh,'bind'),2);assert.equal(fresh.a.bound().length,2);assert.ok(fresh.a.bound().some(r=>r.name==='Exrem'&&r.url===dot));assert.equal(fresh.el('dot').value,dot);
+const fresh=await setup({configured:false});await fresh.timer();assert.equal(count(fresh,'bind'),3);assert.equal(fresh.a.bound().length,3);assert.ok(fresh.a.bound().some(r=>r.name==='Exrem'&&r.url===dot));assert.equal(fresh.el('dot').value,dot);
 const placeholder=await setup({savedTitle:'Muse'});await placeholder.pump();assert.equal(count(placeholder,'bind'),3);
 assert.equal(placeholder.calls.find(c=>c[0]==='script'&&c[1]==='bind'&&c[2]===muse)[4],null);
 const slow=await setup({framesOpt:[]});for(let i=0;i<45;i++)await slow.pump();assert.equal(count(slow,'bind'),0);
 slow.frames([{parentFrameId:0,documentId:'m1',url:muse},{parentFrameId:0,documentId:'d1',url:dot}]);await slow.pump();assert.equal(count(slow,'bind'),2);assert.equal(slow.a.bound().length,2);
+// A Muse panel binds to the chat it actually shows (1.34.0): the
+// saved address is a thread the frame no longer displays, and the
+// frame sits on another thread. Strict matching waited forever.
+const moved=await setup({framesOpt:[{parentFrameId:0,documentId:'m9',url:'https://muse.ai/thread/live-1'},{parentFrameId:0,documentId:'d1',url:dot},{parentFrameId:0,documentId:'g0',url:'https://chatgpt.com/'}]});
+await moved.pump();
+assert.ok(moved.a.bound().some(r=>r.name==='Muse'&&r.url==='https://muse.ai/thread/live-1'));
 const embedGpt=await setup({gptChat:true});await embedGpt.pump();assert.equal(count(embedGpt,'bind'),3);assert.equal(embedGpt.a.bound().length,3);
 const embedP4=await setup({p4:true});await embedP4.pump();assert.equal(embedP4.a.bound().length,4);assert.ok(embedP4.a.bound().some(r=>r.name==='Panel4'&&r.url==='https://chatgpt.com/c/def-456'));
 const embedP4Home=await setup({p4home:true,framesOpt:[{parentFrameId:0,documentId:'m1',url:muse},{parentFrameId:0,documentId:'d1',url:dot},{parentFrameId:0,documentId:'g0',url:'https://chatgpt.com/'},{parentFrameId:0,documentId:'g0b',url:'https://chatgpt.com/'}]});await embedP4Home.pump();assert.equal(embedP4Home.a.bound().length,4);assert.equal(new Set(embedP4Home.a.bound().filter(r=>r.name==='ChatGPT'||r.name==='Panel4').map(r=>r.documentId)).size,2);
@@ -123,4 +129,4 @@ assert.equal(operate('Muse',muse,'bind','ltoken',''),'Bound');
 const withDb=operate('Muse',muse,'list','ltoken','');
 assert.deepEqual(withDb.chats,[{url:'https://muse.ai/conversation/aaa',title:'Side Chat One'},{url:'https://muse.ai/thread/db-1',title:'DB Side Chat'}]);
 delete globalThis.__musedotDbChats;
-console.log('Passed: launch-time frames, persisted and unsaved settings, cadence, healthy no-op, frame recovery, busy and unsaved guards, duplicate frame ambiguity, new profile, no sends, replaced editor, wrong route, placeholder frame title, slow frames past the fast startup window, ChatGPT frame bind, ChatGPT late frame join, ChatGPT identity, ChatGPT home auto-bind, Muse conversation list for the dropdown, Muse current thread detection, fourth panel ChatGPT bind, twin home frames bind, Muse side-chat cache merge, ChatGPT conversation list, ChatGPT recent chats merge.');
+console.log('Passed: launch-time frames, persisted and unsaved settings, cadence, healthy no-op, frame recovery, busy and unsaved guards, duplicate frame ambiguity, new profile, no sends, replaced editor, wrong route, placeholder frame title, slow frames past the fast startup window, ChatGPT frame bind, ChatGPT late frame join, ChatGPT identity, ChatGPT home auto-bind, Muse conversation list for the dropdown, Muse current thread detection, fourth panel ChatGPT bind, twin home frames bind, Muse side-chat cache merge, ChatGPT conversation list, ChatGPT recent chats merge, Muse panel follows the chat it shows.');
