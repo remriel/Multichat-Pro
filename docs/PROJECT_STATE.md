@@ -9,3 +9,10 @@ Updates apply themselves since 1.5.3: the installer drops update.json beside the
 ## Resume here
 
 Read [progress](PROGRESS.md), then run `node tests/auto-bind.test.mjs`. Verify any real browser test on an isolated profile without sending prompts. Keep account-specific URLs and data out of releases.
+
+## Fix 2 build spec (Gev, Dec 26, 2026, corrected wording governs)
+- Top provider icon clicks open panels. Every click opens ONE new panel for that provider. Panels are unlimited; duplicates are wanted (two ChatGPT clicks, two ChatGPT panels).
+- A new panel opens at panel size inside the panel area. Never full screen, never a window takeover.
+- No already-open check may block a second panel.
+- Design direction: panels become instances with unique ids (frame, status, header controls per instance). Routes key on the instance id, not the seat name. The four built-in seats stay as the default starting instances. Layout flows instances in a wrapping grid. Send all and the Agents only filter work across instances by operateName. The Agents only toggle, popout, per-panel refresh, close buttons, and the version label carry over unchanged.
+- Build in a copy of src; swap only when the harness and a live Remy check pass. Ship as 2.0.0.
