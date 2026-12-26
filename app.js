@@ -1331,15 +1331,26 @@ async function deliverTo(route, prompt) {
   }
   if (!verified) throw Error("The panel would not accept the message.");
   if (!await all([route], "send", prompt)) throw Error("The send step failed.");
+  // The click landed. Confirmation reads the conversation back, but a
+  // panel that navigates on send (a new chat) invalidates the bound
+  // document, so a failed read means unconfirmed, never a false
+  // failure, and it never triggers the reload recovery below.
+  let readConversation = false;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const snap = await step(route, "snapshot");
       const text = typeof snap === "string" ? snap : (snap?.text ?? "");
-      if (text.includes(prompt)) return route.name;
+      readConversation = true;
+      if (text.includes(prompt)) return {name: route.name, confirmed: true};
     } catch {}
+    if (attempt === 0) {
+      await bindFrames();
+      route = bound.find(b => b.name === route.name) ?? route;
+    }
     await wait(1500);
   }
-  throw Error("Sent, but the message is not visible in the panel.");
+  if (readConversation) throw Error("Sent, but the message is not visible in the panel.");
+  return {name: route.name, confirmed: false};
 }
 async function deliverWithRecovery(route, prompt) {
   try {
@@ -1347,9 +1358,9 @@ async function deliverWithRecovery(route, prompt) {
   } catch (firstError) {
     await refreshPanel(route.name);
     let fresh = null;
-    for (let attempt = 0; attempt < 14 && !fresh; attempt++) {
+    for (let attempt = 0; attempt < 20 && !fresh; attempt++) {
       await wait(1000);
-      await checkBindings();
+      await bindFrames();
       fresh = bound.find(b => b.name === route.name) ?? null;
     }
     if (!fresh) throw Error("The panel did not come back after a reload. " + (firstError?.message ?? ""));
@@ -1365,7 +1376,10 @@ action("send",async()=>{
   const results = await Promise.allSettled(targets.map(route => deliverWithRecovery(route, prompt)));
   const delivered = [];
   results.forEach((result, index) => {
-    if (result.status === "fulfilled") { delivered.push(result.value); show(result.value, "Delivered."); }
+    if (result.status === "fulfilled") {
+      delivered.push(result.value.name);
+      show(result.value.name, result.value.confirmed ? "Delivered." : "Sent. Confirmation was not possible.");
+    }
     else show(targets[index].name, "Send failed. " + (result.reason?.message ?? "Unknown error."));
   });
   const missing = expectedPanelNames().filter(name => !delivered.includes(name));
