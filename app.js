@@ -1335,12 +1335,10 @@ async function deliverTo(route, prompt) {
   // panel that navigates on send (a new chat) invalidates the bound
   // document, so a failed read means unconfirmed, never a false
   // failure, and it never triggers the reload recovery below.
-  let readConversation = false;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const snap = await step(route, "snapshot");
       const text = typeof snap === "string" ? snap : (snap?.text ?? "");
-      readConversation = true;
       if (text.includes(prompt)) return {name: route.name, confirmed: true};
     } catch {}
     if (attempt === 0) {
@@ -1349,7 +1347,9 @@ async function deliverTo(route, prompt) {
     }
     await wait(1500);
   }
-  if (readConversation) throw Error("Sent, but the message is not visible in the panel.");
+  // A snapshot is partial by design (last 30 messages, capped), so a
+  // missing prompt in it never proves the send failed. The click is
+  // the delivery; the read-back only upgrades the status when it can.
   return {name: route.name, confirmed: false};
 }
 async function deliverWithRecovery(route, prompt) {
