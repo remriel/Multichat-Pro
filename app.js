@@ -1286,34 +1286,90 @@ if (agentsToggle) {
     show("Workspace", on ? "Agents only on. Send all reaches Muse and Dot panels only." : "Agents only off. Send all reaches every open panel.");
   });
 }
+// Foolproof Send all (Gev, fix 4, 1.37.0): no silent skips. Before
+// sending, open panels that are not bound get bind attempts. Each
+// targeted panel then runs its own pipeline: inspect, prepare,
+// verify, send, and a visibility confirmation. A panel that fails
+// gets a reload and one full retry. A panel that still fails says
+// so on its own header, and the workspace line names every panel
+// that received nothing.
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const panel4OperateName = () => ({chatgpt: "ChatGPT", Muse: "Muse", dot: "Exrem", gemini: "Gemini", deepseek: "DeepSeek", claude: "Claude"})[panel4Provider] ?? null;
+const openPanelNames = () => ["Muse", "Exrem", "ChatGPT", ...(panel4Visible ? ["Panel4"] : [])].filter(name => !panelIsClosed(name));
+const panelIsViewOnly = name => name === "Panel4" && panel4OperateName() === null;
+const expectedPanelNames = () => openPanelNames().filter(name => {
+  if (panelIsViewOnly(name)) return false;
+  if (!agentsOnlyOn()) return true;
+  const operateName = name === "Panel4" ? panel4OperateName() : ({Muse: "Muse", Exrem: "Exrem", ChatGPT: "ChatGPT"})[name];
+  return operateName === "Muse" || operateName === "Exrem";
+});
+async function recoverOpenPanels() {
+  for (let round = 0; round < 3; round++) {
+    const missing = expectedPanelNames().filter(name => !bound.some(route => route.name === name));
+    if (!missing.length) return;
+    await bindFrames();
+    if (expectedPanelNames().every(name => bound.some(route => route.name === name))) return;
+    await wait(1200);
+  }
+}
+async function deliverTo(route, prompt) {
+  try {
+    await step(route, "inspect", prompt);
+  } catch (error) {
+    if (!/changed|Bind .* again/i.test(error?.message ?? "")) throw error;
+    await bindFrames();
+    const fresh = bound.find(b => b.name === route.name);
+    if (!fresh) throw Error("The panel went stale and did not rebind.");
+    route = fresh;
+    await step(route, "inspect", prompt);
+  }
+  if (!await all([route], "prepare", prompt, true)) throw Error("The panel would not stage the message.");
+  let verified = false;
+  for (let attempt = 0; attempt < 10 && !verified; attempt++) {
+    verified = await all([route], "verify", prompt);
+    if (!verified) await wait(250);
+  }
+  if (!verified) throw Error("The panel would not accept the message.");
+  if (!await all([route], "send", prompt)) throw Error("The send step failed.");
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const snap = await step(route, "snapshot");
+      const text = typeof snap === "string" ? snap : (snap?.text ?? "");
+      if (text.includes(prompt)) return route.name;
+    } catch {}
+    await wait(1500);
+  }
+  throw Error("Sent, but the message is not visible in the panel.");
+}
+async function deliverWithRecovery(route, prompt) {
+  try {
+    return await deliverTo(route, prompt);
+  } catch (firstError) {
+    await refreshPanel(route.name);
+    let fresh = null;
+    for (let attempt = 0; attempt < 14 && !fresh; attempt++) {
+      await wait(1000);
+      await checkBindings();
+      fresh = bound.find(b => b.name === route.name) ?? null;
+    }
+    if (!fresh) throw Error("The panel did not come back after a reload. " + (firstError?.message ?? ""));
+    return await deliverTo(fresh, prompt);
+  }
+}
 action("send",async()=>{
   const prompt=$("prompt").value;
   if(!prompt.trim())throw Error("Enter a prompt");
-  let targets = sendTargets();
+  await recoverOpenPanels();
+  const targets = sendTargets();
   if (!targets.length) { show("Workspace", agentsOnlyOn() ? "Agents only is on, and no agent panel is ready." : "No panel is ready."); return; }
-  let checks = await Promise.allSettled(targets.map(route => step(route,"inspect",prompt)));
-  if (checks.some(result => result.status === "rejected" && /changed|Bind .* again/i.test(result.reason?.message ?? ""))) {
-    show("Workspace","A panel went stale. Rebinding it and retrying.");
-    await bindFrames();
-    targets = sendTargets();
-    checks = await Promise.allSettled(targets.map(route => step(route,"inspect",prompt)));
-  }
-  const failures = checks.filter(result => result.status === "rejected");
-  if (failures.length) {
-    checks.forEach((result,index) => {
-      if (result.status === "rejected") show(targets[index].name,result.reason.message);
-    });
-    return;
-  }
-  if(!await all(targets,"prepare",prompt,true))return;
-  for (let attempt = 0; attempt < 10; attempt++) {
-    if (await all(targets,"verify",prompt)) {
-      await all(targets,"send",prompt);
-      return;
-    }
-    await new Promise(resolve=>setTimeout(resolve,250));
-  }
-  show("Workspace","The message was not sent. A destination was unable to accept the shared prompt.");
+  const results = await Promise.allSettled(targets.map(route => deliverWithRecovery(route, prompt)));
+  const delivered = [];
+  results.forEach((result, index) => {
+    if (result.status === "fulfilled") { delivered.push(result.value); show(result.value, "Delivered."); }
+    else show(targets[index].name, "Send failed. " + (result.reason?.message ?? "Unknown error."));
+  });
+  const missing = expectedPanelNames().filter(name => !delivered.includes(name));
+  show("Workspace", (delivered.length ? "Delivered to " + delivered.join(", ") + "." : "Nothing was delivered.") + (missing.length ? " No message went to " + missing.join(", ") + "." : ""));
 });
 // Ctrl+Enter (or Cmd+Enter) in the prompt sends to every bound panel.
 $("prompt").addEventListener("keydown", event => {
