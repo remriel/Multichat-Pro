@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Multichat Pro",
-  "version": "1.35.1",
+  "version": "1.36.0",
   "description": "Send one prompt to the Muse and Dot conversations you select, plus any panels you add: ChatGPT, Claude, Gemini, DeepSeek, or your own.",
   "permissions": [
     "scripting",

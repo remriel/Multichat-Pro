@@ -17,7 +17,7 @@ async function setup({configured=true,museTabTitle='Muse Saved',savedTitle='Muse
  const el=id=>nodes[id]??=( {value:'',textContent:'',children:[],disabled:false,
   add(x){this.children.push(x)},replaceChildren(...x){this.children=x;this.value=''},
   addEventListener(){},
-  removeAttribute(){delete this.src},getAttribute(){return this.src??null;}});
+  setAttribute(k,v){this[k]=v},removeAttribute(){delete this.src},getAttribute(k){return k==='src'?(this.src??null):(this[k]??null);}});
  let timer, healthy=true;
  const removedIds=new Set(['muse','chatgpt','panel4','embedded','dry']);
  const doc={activeElement:null,getElementById:id=>removedIds.has(id)?null:el(id),querySelectorAll:()=>[]};
