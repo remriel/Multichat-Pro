@@ -675,7 +675,7 @@ const museCandidates = new Map();
 const isMuseChatUrl = url => {
   try {
     const parsed = new URL(url ?? "");
-    return parsed.origin === "https://muse.ai" && (parsed.pathname === "/" || /^\/thread\/[A-Za-z0-9-]+$/.test(parsed.pathname));
+    return parsed.origin === "https://muse.ai" && (parsed.pathname === "/" || /^\/(?:thread|conversation)\/[^/]+$/.test(parsed.pathname));
   } catch { return false; }
 };
 async function syncRouteClaude(route, key, candidateId) {
@@ -997,7 +997,7 @@ async function bindFrames() {
     // dropdown label), while the Muse page title is always the app
     // title ("Chat — Riel", with a shifting unread-count prefix). The
     // saved URL is the only identity; a title check can never pass.
-    {name:"Muse", url:muse.href, operateName:"Muse", expectedTitle:null},
+    {name:"Muse", url:muse.href, operateName:"Muse", expectedTitle:null, museAny:true},
     {name:"Exrem", url:dot || "https://chatgpt.com/", operateName:"Exrem", ...(dot ? {} : {dotAny:true})}
   ];
   // The ChatGPT panel binds on its own: the saved conversation when one
@@ -1012,7 +1012,7 @@ async function bindFrames() {
     } else if (panel4Provider === "Muse") {
       let claude2 = "https://muse.ai/";
       try { const parsed = new URL(savedClaude2?.url ?? claude2); if (parsed.origin === "https://muse.ai") claude2 = parsed.href; } catch {}
-      definitions.push({name:"Panel4", url:claude2, operateName:"Muse", expectedTitle:null, slot:"claude2"});
+      definitions.push({name:"Panel4", url:claude2, operateName:"Muse", expectedTitle:null, museAny:true, slot:"claude2"});
     } else if (panel4Provider === "dot") {
       const url2 = $("panel4-dot").value.trim();
       const valid2 = isDotUrl(url2);
@@ -1092,6 +1092,10 @@ async function bindFrames() {
     // unclaimed match instead of stalling on the ambiguity. Strict
     // definitions (Muse, Dot) still refuse duplicates.
     if (exact.length>1) return def.homeOk ? exact[0] : null;
+    if (def.museAny) {
+      const cand = pool.filter(frame=>isMuseChatUrl(frame.url));
+      if (cand.length===1) return cand[0];
+    }
     if (def.homeOk && def.url==="https://chatgpt.com/") {
       const homes = pool.filter(frame=>frame.url.replace(/\/$/,"")==="https://chatgpt.com");
       if (homes.length>=1) return homes[0];
@@ -1152,7 +1156,8 @@ async function bindFrames() {
         await chrome.storage.local.set({agentDotUrl: route.url});
       }
       if (route.name === "Muse") {
-        const rememberedMuse = {url: muse.href, ...(saved?.id ? {id: saved.id} : {}), ...(realMuseTitle(saved) ? {title: realMuseTitle(saved)} : {})};
+        const same = route.url === muse.href;
+        const rememberedMuse = {url: route.url, ...(same && saved?.id ? {id: saved.id} : {}), ...(same && realMuseTitle(saved) ? {title: realMuseTitle(saved)} : {})};
         await chrome.storage.local.set({rememberedMuse});
       }
       if (route.name === "ChatGPT" && isChatgptChatUrl(route.url)) {
