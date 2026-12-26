@@ -766,8 +766,19 @@ async function findChatgpt() {
   return tabs;
 }
 
-action("list", detectAndBind);
-action("list-chatgpt", detectAndBind);
+const refreshPanel = async name => {
+  const element = $(name.toLowerCase() + "-frame");
+  if (!element) return;
+  show(name, "Reloading the panel.");
+  const route = bound.find(r => r.name === name);
+  bound = bound.filter(r => r.name !== name);
+  let reloaded = false;
+  try { element.contentWindow.location.reload(); reloaded = true; } catch {}
+  if (!reloaded) element.src = route?.url ?? element.getAttribute("src");
+  for (const delay of [2000, 5000, 9000]) setTimeout(() => { void checkBindings(); }, delay);
+};
+action("list", () => refreshPanel("Muse"));
+action("list-chatgpt", () => refreshPanel("ChatGPT"));
 
 action("view",async()=>{
   if (embeddedBox.checked) return bindFrames();
@@ -781,7 +792,7 @@ action("view-chatgpt",async()=>{
   const t=await chrome.tabs.update(Number($("chatgpt").value),{active:true});
   await chrome.windows.update(t.windowId,{focused:true});
 });
-action("list-panel4", detectAndBind);
+action("list-panel4", () => refreshPanel("Panel4"));
 action("view-panel4",async()=>{
   if (embeddedBox.checked) return bindFrames();
 });
