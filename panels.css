@@ -100,6 +100,8 @@ button { min-block-size: 30px; padding: 3px 8px; white-space: nowrap; }
 @supports (field-sizing: content) { #prompt { field-sizing: content; resize: none; } }
 #send { display: inline-flex; align-items: center; gap: 5px; background: var(--lime); color: #181a0c; font-weight: 700; }
 #send:enabled:hover { background: #e8ff92; }
+.agents-toggle { font: 700 11px/1 "Silkscreen", monospace; text-transform: uppercase; letter-spacing: .05em; background: transparent; color: var(--muted); border: 2px solid var(--rule); padding: 7px 8px; cursor: pointer; white-space: nowrap; }
+.agents-toggle[aria-pressed="true"] { background: var(--lime); color: #181a0c; border-color: var(--lime); }
 @media (max-width: 719px) { .panel-picker [data-layout="both"] { display: none; } }
 @media (max-width: 570px) { .wide-label { display: none; } #toolbar { gap: 5px; } }
 @media (max-width: 360px) { .app-title { font-size: 0; } .app-title span { font-size: 0; } #toolbar { gap: 0; } }

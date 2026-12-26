@@ -1269,31 +1269,51 @@ action("tile",async()=>{
     else await chrome.windows.create({tabId:t.id,...bounds});
   }
 });
+// Agents only (Gev, 1.36.0): a toggle beside Send all. On, the
+// shared prompt reaches agent panels only (Muse and Dot, in any
+// seat). The choice persists and the last used setting wins.
+const agentsOnlyOn = () => $("agents-only")?.getAttribute("aria-pressed") === "true";
+const sendTargets = () => agentsOnlyOn() ? bound.filter(route => route.operateName === "Muse" || route.operateName === "Exrem") : [...bound];
+const agentsToggle = $("agents-only");
+if (agentsToggle) {
+  chrome.storage.local.get("agentsOnly").then(({agentsOnly}) => {
+    agentsToggle.setAttribute("aria-pressed", agentsOnly ? "true" : "false");
+  }).catch(() => {});
+  agentsToggle.addEventListener("click", () => {
+    const on = agentsToggle.getAttribute("aria-pressed") !== "true";
+    agentsToggle.setAttribute("aria-pressed", String(on));
+    void chrome.storage.local.set({agentsOnly: on});
+    show("Workspace", on ? "Agents only on. Send all reaches Muse and Dot panels only." : "Agents only off. Send all reaches every open panel.");
+  });
+}
 action("send",async()=>{
   const prompt=$("prompt").value;
   if(!prompt.trim())throw Error("Enter a prompt");
-  let checks = await Promise.allSettled(bound.map(route => step(route,"inspect",prompt)));
+  let targets = sendTargets();
+  if (!targets.length) { show("Workspace", agentsOnlyOn() ? "Agents only is on, and no agent panel is ready." : "No panel is ready."); return; }
+  let checks = await Promise.allSettled(targets.map(route => step(route,"inspect",prompt)));
   if (checks.some(result => result.status === "rejected" && /changed|Bind .* again/i.test(result.reason?.message ?? ""))) {
     show("Workspace","A panel went stale. Rebinding it and retrying.");
     await bindFrames();
-    checks = await Promise.allSettled(bound.map(route => step(route,"inspect",prompt)));
+    targets = sendTargets();
+    checks = await Promise.allSettled(targets.map(route => step(route,"inspect",prompt)));
   }
   const failures = checks.filter(result => result.status === "rejected");
   if (failures.length) {
     checks.forEach((result,index) => {
-      if (result.status === "rejected") show(bound[index].name,result.reason.message);
+      if (result.status === "rejected") show(targets[index].name,result.reason.message);
     });
     return;
   }
-  if(!await all(bound,"prepare",prompt,true))return;
+  if(!await all(targets,"prepare",prompt,true))return;
   for (let attempt = 0; attempt < 10; attempt++) {
-    if (await all(bound,"verify",prompt)) {
-      await all(bound,"send",prompt);
+    if (await all(targets,"verify",prompt)) {
+      await all(targets,"send",prompt);
       return;
     }
     await new Promise(resolve=>setTimeout(resolve,250));
   }
-  show("Workspace","Neither message was sent. A destination was unable to accept the shared prompt.");
+  show("Workspace","The message was not sent. A destination was unable to accept the shared prompt.");
 });
 // Ctrl+Enter (or Cmd+Enter) in the prompt sends to every bound panel.
 $("prompt").addEventListener("keydown", event => {
